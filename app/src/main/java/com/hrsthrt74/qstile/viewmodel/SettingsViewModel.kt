@@ -125,6 +125,24 @@ class SettingsViewModel : ViewModel() {
     /** 待删除的备份 */
     var deleteTargetBackup by mutableStateOf<BackupInfo?>(null)
 
+    /**
+     * 待恢复的备份（点本地备份条目时先写它，再弹「会覆盖当前配置、无法撤销」的确认框）。
+     *
+     * 与 [deleteTargetBackup] 同一套用法：确认框的标题/正文要用它的日期，
+     * 而确认动作在另一个组件里执行，所以目标必须放在共享的 ViewModel 上。
+     */
+    var restoreTargetBackup by mutableStateOf<BackupInfo?>(null)
+
+    /**
+     * 「备份与恢复」Sheet 当前选中的页签：0 = 备份，1 = 恢复。
+     *
+     * 设置页的「备份与恢复」只有一个入口（同一个 Sheet + 页签切换），所以这里不需要在
+     * 打开前被卡片改写——它记录的是用户**上次停留**的页签，下次打开就停在原处；
+     * 首次打开是 0（备份），这也是最常用的起点。放在 ViewModel（而非 Sheet 内部）
+     * 是为了让它活过 Sheet 的关闭：Sheet 内容关闭后会离开组合，`remember` 会丢。
+     */
+    var backupRestoreTab by mutableIntStateOf(0)
+
     // ==================== UI 状态 ====================
 
     /** 当前展开的设置分类 */
@@ -532,6 +550,10 @@ class SettingsViewModel : ViewModel() {
 
     fun clearDeleteTargetBackup() {
         deleteTargetBackup = null
+    }
+
+    fun clearRestoreTargetBackup() {
+        restoreTargetBackup = null
     }
 
     // ==================== 私有工具方法 ====================

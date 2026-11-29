@@ -238,7 +238,17 @@
     <string name="settings_copied_toast">已复制到剪贴板</string>
     <string name="settings_restore_local">从本地备份恢复</string>
     <string name="settings_restore_file">从文件导入</string>
-    <string name="settings_restore_paste_label">或粘贴 JSON 备份数据</string>
+    <string name="settings_restore_paste_label">粘贴 JSON 备份数据</string>
+    <!-- 「从剪贴板导入」按钮 + 粘贴弹窗标题 -->
+    <string name="settings_restore_clipboard">从剪贴板导入</string>
+    <string name="settings_import_json_title">粘贴 JSON 备份</string>
+    <!-- 「备份与恢复」合并 Sheet：标题 + 页签内文案 -->
+    <string name="settings_backup_restore_title">备份与恢复</string>
+    <string name="settings_backup_save_local">保存到本机</string>
+    <string name="settings_restore_other_ways">其他恢复方式</string>
+    <!-- 本地备份条目的恢复确认（覆盖式、不可撤销） -->
+    <string name="settings_restore_confirm_title">恢复这份备份？</string>
+    <string name="settings_restore_confirm_summary">会用 %1$s 的备份覆盖当前配置（含创造模式的两层），且无法撤销。</string>
     <string name="settings_restored_toast">配置已恢复</string>
     <string name="settings_invalid_format_toast">格式错误</string>
     <string name="settings_sheet_custom_label_title">自定义磁贴名</string>

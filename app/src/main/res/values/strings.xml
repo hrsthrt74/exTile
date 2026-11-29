@@ -238,7 +238,17 @@
     <string name="settings_copied_toast">Copied to clipboard</string>
     <string name="settings_restore_local">Restore from local backups</string>
     <string name="settings_restore_file">Import from file</string>
-    <string name="settings_restore_paste_label">Or paste JSON backup data</string>
+    <string name="settings_restore_paste_label">Paste JSON backup data</string>
+    <!-- "Import from clipboard" button + paste dialog title -->
+    <string name="settings_restore_clipboard">From clipboard</string>
+    <string name="settings_import_json_title">Paste JSON backup</string>
+    <!-- Merged "Back up & restore" sheet: title + in-tab copy -->
+    <string name="settings_backup_restore_title">Back up &amp; restore</string>
+    <string name="settings_backup_save_local">Save on this device</string>
+    <string name="settings_restore_other_ways">Other restore options</string>
+    <!-- Confirm restoring a local backup (overwrites config, cannot be undone) -->
+    <string name="settings_restore_confirm_title">Restore this backup?</string>
+    <string name="settings_restore_confirm_summary">This will overwrite the current config (including both creative-mode layers) with the backup from %1$s. This cannot be undone.</string>
     <string name="settings_restored_toast">Config restored</string>
     <string name="settings_invalid_format_toast">Invalid format</string>
     <string name="settings_sheet_custom_label_title">Custom tile label</string>

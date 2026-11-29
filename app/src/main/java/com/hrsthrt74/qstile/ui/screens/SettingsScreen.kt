@@ -42,13 +42,11 @@ import com.hrsthrt74.qstile.ui.screens.settings.AdvancedCategoryCard
 import com.hrsthrt74.qstile.ui.screens.settings.AppPickerSheet
 import com.hrsthrt74.qstile.ui.screens.settings.AppearanceCategoryCard
 import com.hrsthrt74.qstile.ui.screens.settings.AuthorSheet
-import com.hrsthrt74.qstile.ui.screens.settings.BackupListSheet
-import com.hrsthrt74.qstile.ui.screens.settings.BackupSheet
+import com.hrsthrt74.qstile.ui.screens.settings.BackupRestoreSheet
 import com.hrsthrt74.qstile.ui.screens.settings.CustomTileLabelSheet
 import com.hrsthrt74.qstile.ui.screens.settings.DataCategoryCard
 import com.hrsthrt74.qstile.ui.screens.settings.DeleteBackupDialog
 import com.hrsthrt74.qstile.ui.screens.settings.GeneralCategoryCard
-import com.hrsthrt74.qstile.ui.screens.settings.ImportBackupSheet
 import com.hrsthrt74.qstile.ui.screens.settings.ImportSystemTilesDialog
 import com.hrsthrt74.qstile.ui.screens.settings.SystemTilesSheet
 import com.hrsthrt74.qstile.ui.screens.settings.UpdateSheet
@@ -70,7 +68,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
  * 设置页（主装配层）。
  *
  * 本文件只保留「页面装配」职责：创建页面级状态（ViewModel、滚动行为、模糊采样源、
- * 11 个 Sheet / Dialog 的显示状态）、预解析 Toast 文案、持有两个系统文件选择器 launcher、
+ * 9 个 Sheet / Dialog 的显示状态）、预解析 Toast 文案、持有两个系统文件选择器 launcher、
  * 统一恢复结果提示，然后把 UI 分派给 `settings` 子包里的各个独立组件。拆分前这些组件
  * 都是本文件里的页内局部函数，单文件曾达 1995 行。
  *
@@ -78,15 +76,15 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
  * |------|------|------|
  * | [GeneralCategoryCard] | `settings/GeneralCategoryCard.kt` | 通用：磁贴联动 / 图标 / 磁贴名 / 长按行为 |
  * | [AppearanceCategoryCard] | `settings/AppearanceCategoryCard.kt` | 外观：配色模式 / 动态取色 / 模糊 / 应用风格 |
- * | [DataCategoryCard] | `settings/DataCategoryCard.kt` | 数据：备份 / 恢复 / 查看系统磁贴 |
+ * | [DataCategoryCard] | `settings/DataCategoryCard.kt` | 数据：备份与恢复（一个 Sheet + 两个页签）/ 查看系统磁贴 |
  * | [AdvancedCategoryCard] | `settings/AdvancedCategoryCard.kt` | 高级：创造模式 / 从系统导入磁贴 / Clarity / 重跑引导 / 调试工具 |
  * | [AboutCategoryCard] | `settings/AboutCategoryCard.kt` | 关于：作者 / 版本 / GitHub / 社区 / 文档 |
  * | [UpdateSheet] | `settings/UpdateSheet.kt` | 检查更新：自动检查开关 + 手动检查 + 内置更新日志 |
- * | [BackupSheet] / [ImportBackupSheet] / [BackupListSheet] / [DeleteBackupDialog] | `settings/` 同名文件 | 备份三种保存、恢复三种入口、本地备份列表与删除确认 |
+ * | [BackupRestoreSheet] / [DeleteBackupDialog] | `settings/` 同名文件 | 备份与恢复（页签：备份三种保存 / 恢复三种入口 + 本地备份列表）与删除确认 |
  * | [AppPickerSheet] / [CustomTileLabelSheet] / [SystemTilesSheet] / [AuthorSheet] / [ImportSystemTilesDialog] | `settings/` 同名文件 | 各分类下的独立浮层 |
  *
  * 两个 **必须留在本文件** 的 ActivityResult launcher：
- * - `saveAsLauncher`（CreateDocument）：备份 Sheet 点「另存为」后会立刻关闭，结果回来时
+ * - `saveAsLauncher`（CreateDocument）：备份页签点「另存为」后会立刻关闭 Sheet，结果回来时
  *   Sheet 内容已离开组合，launcher 挂在 Sheet 内会丢结果。
  * - `openFileLauncher`（OpenDocument）：回调要用页面 `scope` 与统一的恢复结果提示。
  *
@@ -96,7 +94,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
  *   └─ Box(顶栏 blur backdrop 录制层)
  *        └─ Column(垂直居中)
  *             └─ LazyColumn(五张分类卡片)
- * 11 个 Sheet / Dialog（浮层，组合在页面末尾）
+ * 9 个 Sheet / Dialog（浮层，组合在页面末尾）
  * ```
  */
 @Composable
@@ -121,10 +119,10 @@ fun SettingsScreen() {
     val appPickerSheetState = rememberSheetState()
     val customTileLabelSheetState = rememberSheetState()
 
-    // 系统磁贴查看 / 备份结果 / 导入备份 三个 Sheet 的显示状态
+    // 系统磁贴查看 / 备份与恢复 两个 Sheet 的显示状态。
+    // 备份与恢复只有这一个 State：设置页里也只有一个入口，页签状态在 ViewModel 里
     val systemTilesSheetState = rememberSheetState()
-    val backupSheetState = rememberSheetState()
-    val importBackupSheetState = rememberSheetState()
+    val backupRestoreSheetState = rememberSheetState()
     // 支持作者（微信收款码）Sheet 的显示状态
     val donateSheetState = rememberSheetState()
     // 作者信息（hrsthrt74 各社交平台入口）Sheet 的显示状态
@@ -133,10 +131,12 @@ fun SettingsScreen() {
     val updateSheetState = rememberSheetState()
     // 从系统导入磁贴的确认对话框显示状态
     val importDialogState = rememberDialogState()
-    // 备份列表相关状态
-    val backupListSheetState = rememberSheetState()
+    // 备份列表的删除确认 Dialog 状态（备份列表本身在「备份与恢复」Sheet 的恢复页签里）
     val deleteBackupDialogState = rememberDialogState()
-
+    // 「从剪贴板导入」弹窗（粘贴 JSON + 恢复）状态
+    val importJsonDialogState = rememberDialogState()
+    // 本地备份条目的恢复确认框状态（覆盖式恢复不可撤销，点条目先确认）
+    val restoreBackupDialogState = rememberDialogState()
     // Toast 文案在 Composable 上下文预解析,避免 launcher 回调/协程/onClick 内
     // context.getString 触发「非配置感知」lint 错误(LocalContextGetResourceValueCall)。
     // 注意:必须声明在下方 launchers 之前(Kotlin 先声明后使用)。
@@ -184,7 +184,7 @@ fun SettingsScreen() {
                     stream.write(viewModel.backupText.toByteArray())
                 }
                 Toast.makeText(context, savedToast, Toast.LENGTH_SHORT).show()
-                backupSheetState.dismiss()
+                backupRestoreSheetState.dismiss()
             } catch (_: Exception) {
                 Toast.makeText(context, saveFailedToast, Toast.LENGTH_SHORT).show()
             }
@@ -315,9 +315,7 @@ fun SettingsScreen() {
                     item {
                         DataCategoryCard(
                             viewModel = viewModel,
-                            scope = scope,
-                            backupSheetState = backupSheetState,
-                            importBackupSheetState = importBackupSheetState,
+                            backupRestoreSheetState = backupRestoreSheetState,
                             systemTilesSheetState = systemTilesSheetState,
                         )
                     }
@@ -352,14 +350,20 @@ fun SettingsScreen() {
     // ---- 系统磁贴查看 Sheet ----
     SystemTilesSheet(state = systemTilesSheetState, viewModel = viewModel)
 
-    // ---- 备份结果 Sheet ----
-    BackupSheet(
-        state = backupSheetState,
+    // ---- 备份与恢复 Sheet（一个 Sheet + 页签：备份 / 恢复） ----
+    BackupRestoreSheet(
+        state = backupRestoreSheetState,
         viewModel = viewModel,
         scope = scope,
+        deleteBackupDialogState = deleteBackupDialogState,
+        importJsonDialogState = importJsonDialogState,
+        restoreBackupDialogState = restoreBackupDialogState,
         // 「另存为」的系统文件选择器必须留在页面级：Sheet 在点击后立刻关闭，
         // 结果回来时 Sheet 内容已离开组合，挂在 Sheet 内的 launcher 会丢结果
         onSaveAs = { fileName -> saveAsLauncher.launch(fileName) },
+        // 「从文件导入」的 OpenDocument launcher 留在页面级：它的回调要用 scope + 恢复结果提示
+        onImportFile = { openFileLauncher.launch(arrayOf("application/json", "text/plain")) },
+        onRestoreResult = { showRestoreResult(it) },
     )
 
     // ---- 支持作者 Sheet（收款码界面与主页打赏卡片共用 ui/components/DonateSheet） ----
@@ -371,33 +375,8 @@ fun SettingsScreen() {
     // ---- 检查更新 Sheet ----
     UpdateSheet(state = updateSheetState, scope = scope)
 
-    // ---- 导入备份 Sheet ----
-    ImportBackupSheet(
-        state = importBackupSheetState,
-        viewModel = viewModel,
-        scope = scope,
-        // 「从文件导入」的 OpenDocument launcher 留在页面级：它的回调要用 scope + 恢复结果提示
-        onImportFile = { openFileLauncher.launch(arrayOf("application/json", "text/plain")) },
-        // 跨 Sheet 跳转的三步顺序由页面保证（避免多层 Sheet 堆叠）
-        onShowBackupList = {
-            importBackupSheetState.dismiss()
-            viewModel.loadBackupList(context)
-            backupListSheetState.show()
-        },
-        onRestoreResult = { showRestoreResult(it) },
-    )
-
     // ---- 自定义磁贴名 Sheet ----
     CustomTileLabelSheet(state = customTileLabelSheetState, viewModel = viewModel)
-
-    // ---- 本地备份列表 Sheet ----
-    BackupListSheet(
-        state = backupListSheetState,
-        viewModel = viewModel,
-        scope = scope,
-        deleteBackupDialogState = deleteBackupDialogState,
-        onRestoreResult = { showRestoreResult(it) },
-    )
 
     // ---- 系统导入确认 Dialog ----
     ImportSystemTilesDialog(
