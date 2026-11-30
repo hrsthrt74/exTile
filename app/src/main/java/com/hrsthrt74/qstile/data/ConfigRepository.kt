@@ -29,6 +29,18 @@ object ConfigRepository {
     private val WORDLESS_MODE_SYNC = booleanPreferencesKey("wordless_mode_sync")
     private val SMART_DEVICE_CONTROL_SYNC = booleanPreferencesKey("smart_device_control_sync")
     private val OOBE_COMPLETED = booleanPreferencesKey("oobe_completed")
+    /**
+     * 「已看过的导览内容标识」key。
+     *
+     * 值取自 [com.hrsthrt74.qstile.ui.components.WhatsNewContent.TOUR_ID]：
+     * - 没有这个 key（1.0.x 升级上来的老用户，从来没写过）→ 视为没看过，冷启动弹导览；
+     * - 值等于当前 TOUR_ID → 已看过，不弹；
+     * - 值不等于当前 TOUR_ID（老版本写过的旧标识）→ 弹新版导览。
+     *
+     * 用字符串而不是布尔值，就是为了「没见过」与「没写到」可区分；
+     * 也不用应用版本号，避免 1.1.1 这类小版本重复弹窗。
+     */
+    private val WHATS_NEW_SEEN_TOUR = stringPreferencesKey("whats_new_seen_tour")
     /** 收起 QS 面板时自动收起磁贴布局的开关 key */
     private val AUTO_COLLAPSE_ON_CLOSE = booleanPreferencesKey("auto_collapse_on_close")
     /** MS Clarity 匿名统计的用户同意状态 key */
@@ -603,6 +615,40 @@ object ConfigRepository {
     suspend fun saveOobeCompleted(context: Context, completed: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[OOBE_COMPLETED] = completed
+        }
+    }
+
+    /**
+     * 读取「已看过的导览内容标识」。
+     *
+     * @return null 表示从没记录过（老用户从旧版本升级上来，或用户清过数据）
+     */
+    fun getWhatsNewSeenTourFlow(context: Context): Flow<String?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[WHATS_NEW_SEEN_TOUR]
+        }
+    }
+
+    /**
+     * 记录「已看过本轮导览」。
+     *
+     * 写入时机是导览 Sheet **关闭之后**（而不是弹出时）：这样即使用户在弹窗期间杀掉进程，
+     * 下次启动仍会再弹一次，保证「至少被完整看到一次」。
+     *
+     * @param tourId 导览内容标识，见 [com.hrsthrt74.qstile.ui.components.WhatsNewContent.TOUR_ID]
+     */
+    suspend fun saveWhatsNewSeenTour(context: Context, tourId: String) {
+        context.dataStore.edit { preferences ->
+            preferences[WHATS_NEW_SEEN_TOUR] = tourId
+        }
+    }
+
+    /**
+     * 清除「已看过导览」记录（调试用）：清掉后下次冷启动会重新弹出导览。
+     */
+    suspend fun clearWhatsNewSeenTour(context: Context) {
+        context.dataStore.edit { preferences ->
+            preferences.remove(WHATS_NEW_SEEN_TOUR)
         }
     }
 

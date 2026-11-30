@@ -75,6 +75,7 @@ import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppCard
 import com.hrsthrt74.qstile.ui.components.AppTextField
 import com.hrsthrt74.qstile.ui.components.TileGridCell
+import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.components.rememberTileIcon
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
@@ -139,6 +140,8 @@ fun DebugToolsScreen() {
     val addCustomTileSheetState = rememberSheetState()
     // 能力开关（调试）Sheet 的显示状态（统一由 AppBottomSheet 管理）
     val capabilitySheetState = rememberSheetState()
+    // 「新特性导览」Sheet 的显示状态（正式入口在版本更新后接入，这里先给调试用，方便随时预览版式）
+    val whatsNewSheetState = rememberSheetState()
     var customTileInput by remember { mutableStateOf("") }
 
     // Toast 文案在 Composable 上下文预解析(带 %1$s 参数的解析为格式模板,回调内用 format 填参),
@@ -149,6 +152,8 @@ fun DebugToolsScreen() {
     val addFailedToast = stringResource(R.string.debug_add_failed_toast)
     val operationFailedToastTemplate = stringResource(R.string.debug_operation_failed_toast)
     val inputRequiredToast = stringResource(R.string.debug_input_required_toast)
+    // 「已重置导览已读」提示：预解析，避免在协程/回调里调 getString 触发 lint
+    val resetWhatsNewToast = stringResource(R.string.debug_reset_whats_new_toast)
 
     // 设备能力快照（isXiaomi/isTablet/SDK 等一次性采集并缓存，见 DeviceProfile）
     val profile = remember { DeviceProfile.from(context) }
@@ -334,6 +339,33 @@ fun DebugToolsScreen() {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(stringResource(R.string.debug_capability))
+                        }
+
+                        // 预览「新特性导览」Sheet（正式入口见 App.kt：老用户升级后自动弹一次），
+                        // 这里给一个随时可看的入口，方便调版式
+                        Button(
+                            onClick = { whatsNewSheetState.show() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.debug_open_whats_new))
+                        }
+
+                        // 清除「已看过本轮导览」记录：清掉后杀掉应用重进，会自动弹出导览，
+                        // 用来验证「老用户升级后自动弹一次」这条链路
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    ConfigRepository.clearWhatsNewSeenTour(context)
+                                    Toast.makeText(
+                                        context,
+                                        resetWhatsNewToast,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.debug_reset_whats_new))
                         }
 
                         // 更改应用语言
@@ -859,6 +891,14 @@ fun DebugToolsScreen() {
             }
         }
     }
+
+    // 「新特性导览」Sheet：版式对齐 OOBE 欢迎页。
+    // backdrop 与能力开关 Sheet 同理——本页是独立 Activity，必须显式提供自己录制的那份，
+    // 否则玻璃风格下导览面板会退化成不透明纯色（正式入口 App.kt 里也是显式传页面采样层）
+    WhatsNewSheet(
+        state = whatsNewSheetState,
+        backdrop = backdrop,
+    )
 
     // 添加磁贴到末尾的 Sheet
     AppBottomSheet(

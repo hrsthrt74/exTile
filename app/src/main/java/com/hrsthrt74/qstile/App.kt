@@ -39,8 +39,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -74,7 +76,10 @@ import com.hrsthrt74.qstile.ui.TopLayerState
 import com.hrsthrt74.qstile.ui.blurBarColors
 import com.hrsthrt74.qstile.ui.components.AppDialog
 import com.hrsthrt74.qstile.ui.components.LocalOverlayBackdrop
+import com.hrsthrt74.qstile.ui.components.WhatsNewContent
+import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
+import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.navigation.MainPagerState
 import com.hrsthrt74.qstile.ui.navigation.rememberMainPagerState
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
@@ -86,8 +91,10 @@ import com.hrsthrt74.qstile.ui.shouldShowSplitPane
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.ui.toGlassShape
 import com.kyant.shapes.Capsule
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
@@ -196,6 +203,11 @@ fun MainApp(
                 onRequestShizukuPermission = onRequestShizukuPermission,
                 onCompleted = {
                     scope.launch {
+                        // 先把「已看过本轮新特性导览」写掉，再写 OOBE 完成标志。
+                        // 顺序不能反：主界面在 oobeDone=true 时会判断导览是否需要弹出，
+                        // 若先写完成标志，主界面可能先读到「没有已读记录」而把导览弹给新用户。
+                        // 两次 edit 在 DataStore 中按调用顺序串行提交，因此先后关系可靠。
+                        ConfigRepository.saveWhatsNewSeenTour(context, WhatsNewContent.TOUR_ID)
                         ConfigRepository.saveOobeCompleted(context, true)
                         // 如果用户同意了隐私政策，初始化 Clarity
                         // 注意：这里在 OOBE 完成后才初始化，而非用户选择开关时
@@ -234,6 +246,14 @@ fun MainApp(
     // 应用风格开关（复用「渐进模糊」开关）：true=Glass 导航，false=经典 NavigationBar/Rail
     val glassStyle = themeSettings.progressiveBlur
 
+    // 页面模糊采样源：**提升到 MainApp 创建**，而不是在窄屏/宽屏两个内容函数里各建一份。
+    // 原因：新特性导览 Sheet 的宿主在 root Scaffold 这一层（见下方 WhatsNewPromptHost），
+    // 不在两个内容函数的 CompositionLocal 作用域内，拿不到那里的 backdrop；
+    // 由这里创建、再往下传，既能让页面内的 Sheet/Dialog 和导览 Sheet 共用同一份采样层，
+    // 也避免同一时间存在两份录制层（重复采样开销）。
+    // 内部已判断模糊开关与 RuntimeShader 支持，不支持时返回 null（组件回退纯色）。
+    val pageBackdrop: LayerBackdrop? = rememberBlurBackdrop(enabled = blurEnabled)
+
     // 顶层浮层状态：玻璃弹窗（GlassIconDropdownMenu）通过 LocalTopLayer 提升到这里，
     // 保证其窗口坐标与层级正确、不被顶栏/玻璃侧栏遮挡或被 Pager 页面裁剪。
     val topLayerState = remember { TopLayerState() }
@@ -263,7 +283,7 @@ fun MainApp(
                     // 宽屏：侧边导航栏（随风格切换玻璃 / 经典）+ Pager
                     WideScreenContent(
                         glassStyle = glassStyle,
-                        blurEnabled = blurEnabled,
+                        backdrop = pageBackdrop,
                         pagerState = pagerState,
                         mainPagerState = mainPagerState,
                         haptic = haptic,
@@ -273,7 +293,7 @@ fun MainApp(
                     // 窄屏：底部导航栏（随风格切换玻璃 / 经典）+ Pager
                     CompactScreenContent(
                         glassStyle = glassStyle,
-                        blurEnabled = blurEnabled,
+                        backdrop = pageBackdrop,
                         pagerState = pagerState,
                         mainPagerState = mainPagerState,
                         haptic = haptic,
@@ -283,6 +303,12 @@ fun MainApp(
 
                 // 顶层玻璃弹窗宿主：绘制在导航 chrome 之上（官方 demo 同款层级）
                 TopLayerHost(topLayerState)
+
+                // 新特性导览（老用户升级后自动弹一次）。
+                // **必须放在 root Scaffold 内部**：AppBottomSheet 的浮层是挂在 Scaffold 下发的
+                // LocalDialogStates 上渲染的，放在 Scaffold 外面（如 UpdatePromptHost 那个位置）
+                // 只会把浮层加进一个没人渲染的默认列表，表现为「代码跑了但屏幕上什么都没有」。
+                WhatsNewPromptHost(backdrop = pageBackdrop)
             }
         }
     }
@@ -290,6 +316,71 @@ fun MainApp(
     // 自动检查更新的「发现新版本」对话框（Window 级悬浮，与页面布局无关）：
     // 放在 OOBE 完成分支内，引导期间不弹窗
     UpdatePromptHost()
+}
+
+/**
+ * 「已看过的导览标识」快照。
+ *
+ * 包一层是为了把两种 null 区分开：`seenTour == null` 表示 DataStore 还没读到，
+ * `TourSeen(null)` 表示读到了、但确实没有记录（老用户从旧版本升级）。
+ * 不区分的话，首帧会把「还没读到」误判成「老用户」而闪一下导览。
+ */
+private data class TourSeen(val value: String?)
+
+/**
+ * 新特性导览的自动弹出宿主。
+ *
+ * 规则（与产品约定一致）：
+ * - **老用户**升级：`whats_new_seen_tour` 没有记录，或记录的不是本轮 [WhatsNewContent.TOUR_ID]
+ *   → 冷启动进主界面后弹一次；
+ * - **新用户**：OOBE 完成时已写入本轮标识（见 MainApp 的 onCompleted），不弹；
+ * - 弹过之后必须等 Sheet **关闭**才写入标识，因此弹窗期间杀进程下次还会再弹，保证被看到；
+ * - `requested` 是进程级标记：导览弹出后 DataStore 回写会重新派发，防止重复弹。
+ *
+ * backdrop 用 [MainApp] 里统一创建的页面采样层（与页面内其它玻璃浮层同一份）：
+ * 全屏 Sheet 虽然是半透明的，玻璃材质需要采样背后页面才有质感；
+ * 传 null 时组件会退化成不透明纯色面板（看起来「backdrop 没了」）。
+ *
+ * **调用位置有硬性要求**：必须位于 root Scaffold 的内容区（见 MainApp 里的调用点）。
+ * miuix 的 Sheet 依靠 Scaffold 下发的 `LocalDialogStates` 渲染成一个浮层，
+ * 放在 Scaffold 外时 CompositionLocal 会退化成一份没人消费的默认列表，Sheet 永远不显示。
+ *
+ * @param backdrop 页面模糊采样源，由 [MainApp] 传入
+ */
+@Composable
+private fun WhatsNewPromptHost(backdrop: LayerBackdrop?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberSheetState()
+
+    // initial = null 表示「尚未读到」；读到后包成 TourSeen 区分「没有记录」
+    val seenTour by ConfigRepository.getWhatsNewSeenTourFlow(context)
+        .map { TourSeen(it) }
+        .collectAsState(initial = null)
+
+    // 本进程内只触发一次：Sheet 关闭后回写标识会让 flow 再派发，不能因此重弹
+    var requested by remember { mutableStateOf(false) }
+    LaunchedEffect(seenTour) {
+        // 还没读到：等下一次派发
+        val snapshot = seenTour ?: return@LaunchedEffect
+        if (requested) return@LaunchedEffect
+        // 已看过本轮导览
+        if (snapshot.value == WhatsNewContent.TOUR_ID) return@LaunchedEffect
+        requested = true
+        sheetState.show()
+    }
+
+    WhatsNewSheet(
+        state = sheetState,
+        // 与页面内其它玻璃浮层共用同一份采样层，玻璃材质才有效果
+        backdrop = backdrop,
+        onDismissed = {
+            // 退场动画结束才写已读标记：两种关闭方式（顶栏按钮 / 底部「开始使用」）都走这里
+            scope.launch {
+                ConfigRepository.saveWhatsNewSeenTour(context, WhatsNewContent.TOUR_ID)
+            }
+        }
+    )
 }
 
 /**
@@ -358,7 +449,7 @@ private fun UpdatePromptHost() {
  * - [glassStyle]=false：经典 [NavigationBar] + textureBlur 毛玻璃
  *
  * @param glassStyle 应用风格（复用「渐进模糊」开关）：true=Glass，false=经典
- * @param blurEnabled 模糊总开关（来自主题设置）
+ * @param backdrop 页面模糊采样源（由 [MainApp] 统一创建，见那里的注释）
  * @param pagerState 三个主页共用的 Pager 状态
  * @param mainPagerState 导航与 Pager 的联动状态（选中页高亮）
  * @param haptic 触觉反馈实例，导航项点击时震动
@@ -367,15 +458,12 @@ private fun UpdatePromptHost() {
 @Composable
 private fun CompactScreenContent(
     glassStyle: Boolean,
-    blurEnabled: Boolean,
+    backdrop: LayerBackdrop?,
     pagerState: PagerState,
     mainPagerState: MainPagerState,
     haptic: HapticFeedback,
     onRequestShizukuPermission: ((Boolean) -> Unit) -> Unit
 ) {
-    // 捕获内容像素的 backdrop（内部已判断模糊开关与 RuntimeShader 支持）
-    val backdrop = rememberBlurBackdrop(enabled = blurEnabled)
-
     // 底部导航栏的「跟随按钮」（官方 demo 的 trailingAction 写法）：
     // 仅当处于玻璃风格、且当前选中「磁贴编辑」页、并且该页已把「添加磁贴」动作注册进来时才显示。
     // 经典 NavigationBar 没有 trailingAction 槽，故经典风格不提供（入口仍在网格末尾的按钮）。
@@ -561,7 +649,7 @@ private fun CompactScreenContent(
  * - [glassStyle]=false：经典 [NavigationRail]（占据一列，图标+文字固定展开）
  *
  * @param glassStyle 应用风格（复用「渐进模糊」开关）：true=Glass，false=经典
- * @param blurEnabled 模糊总开关（来自主题设置）
+ * @param backdrop 页面模糊采样源（由 [MainApp] 统一创建，见那里的注释）
  * @param pagerState 三个主页共用的 Pager 状态
  * @param mainPagerState 导航与 Pager 的联动状态（选中页高亮）
  * @param haptic 触觉反馈实例，导航项点击时震动
@@ -570,13 +658,12 @@ private fun CompactScreenContent(
 @Composable
 private fun WideScreenContent(
     glassStyle: Boolean,
-    blurEnabled: Boolean,
+    backdrop: LayerBackdrop?,
     pagerState: PagerState,
     mainPagerState: MainPagerState,
     haptic: HapticFeedback,
     onRequestShizukuPermission: ((Boolean) -> Unit) -> Unit
 ) {
-    val backdrop = rememberBlurBackdrop(enabled = blurEnabled)
     // 页面共用的导航点击回调
     val onPageSelect: (Int) -> Unit = { index ->
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

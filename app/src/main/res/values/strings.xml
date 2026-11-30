@@ -120,6 +120,18 @@
     <string name="oobe_unsupported_skip_dialog_title">Skip setup?</string>
     <string name="oobe_unsupported_skip_dialog_summary">The tile-switching approach may not work on this system, and forcing ahead could cause glitches. Skip setup and enter the app anyway?</string>
 
+    <!-- ===== 新特性导览 whats_new_ ===== -->
+    <!-- Sheet 头图区：主标题 + 版本号（%1$s = BuildConfig.VERSION_NAME） -->
+    <string name="whats_new_title">What\'s new in exTile</string>
+    <string name="whats_new_version">Version %1$s</string>
+    <!-- 条目文案：一条一张卡片，顺序与 WhatsNewContent.items 一致；英文为待校对的直译 -->
+    <string name="whats_new_item1_title">All-new Creative Mode</string>
+    <string name="whats_new_item1_summary">Two switchable layers for advanced setups</string>
+    <string name="whats_new_item2_title">A refreshed look</string>
+    <string name="whats_new_item2_summary">OS4-style design, cleaner and easier to use</string>
+    <string name="whats_new_item3_title">Richer statistics</string>
+    <string name="whats_new_item3_summary">See a 10-day usage heatmap</string>
+
     <!-- ===== 设置页 settings_ ===== -->
     <!-- 通用分类 -->
     <string name="settings_cat_general">General</string>
@@ -376,6 +388,11 @@
     <string name="debug_add_tile">Add tile to end</string>
     <string name="debug_add_custom">Add custom tile to end</string>
     <string name="debug_capability">Capability toggles (debug)</string>
+    <!-- 打开「新特性导览」Sheet（仅调试页提供，用于随时预览版式） -->
+    <string name="debug_open_whats_new">New features tour</string>
+    <!-- 重置「已看过导览」记录：清掉后重启应用会自动弹出导览，便于验证升级弹窗 -->
+    <string name="debug_reset_whats_new">Reset tour seen flag</string>
+    <string name="debug_reset_whats_new_toast">Tour flag cleared, restart the app to see it again</string>
     <string name="debug_show_unavailable_tiles">Show unavailable tiles</string>
     <string name="debug_show_unavailable_tiles_summary">In the edit page add-tiles sheet, also show preset tiles unavailable on this device (dimmed)</string>
     <string name="debug_show_no_icon_tiles">Show no-icon tiles</string>
