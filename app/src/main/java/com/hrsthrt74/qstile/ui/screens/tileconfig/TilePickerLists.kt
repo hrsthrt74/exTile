@@ -19,8 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -81,8 +86,8 @@ private fun hasTileIcon(context: Context, tile: String): Boolean {
  *   经典风格为 0（头部是堆叠式，列表已在其下方）。作为 `contentPadding.top` 使用：
  *   contentPadding 在视口内部，条目滑上来时会画在该区域，于是「延伸到头部下方」。
  * @param sidePadding 列表内容左右留白。
- *   本列表是「铺满 Sheet」的（Sheet 侧不给容器级外边距，见 `AppBottomSheet(fullBleedContent)`），
- *   左右留白因此由列表自己的 contentPadding 提供，两种风格统一 24dp
+ *   本列表是「铺满 Sheet」的（Sheet 侧不给容器级内边距，见 `AppBottomSheet(fullBleedContent)`），
+ *   左右留白因此由列表自己的 contentPadding 提供，取 `sheetSideInset`：玻璃 16dp / 经典 24dp
  *   （Sheet 的 `insideMargin` 被置 0，留白全交给内容）。**不要**改成给外层加 padding——那会把列表
  *   视口一起缩小，Tab 切换时内容会在面板内侧被硬切出一条边，头部模糊带也会变窄。
  * @param continuousAdd 「连续放置」是否开启：开启时不收起 Sheet，可连续点多个
@@ -95,7 +100,18 @@ internal fun SystemTilePicker(
     sidePadding: Dp,
     continuousAdd: Boolean,
     onDismissSheet: () -> Unit,
+    onScrolledChange: (Boolean) -> Unit = {},
 ) {
+    // 列表滚动状态：既交给 LazyVerticalGrid，也作为「头部下方是否已有内容」的信号上报给调用点，
+    // 决定标题栏里「连续放置」Chip 的玻璃材质（模糊 / 描边 / 阴影）要不要浮现——
+    // 与 miuix 头部按钮看 `materialProgress`、`isContentScrolled` 是同一个判断口径。
+    val gridState = rememberLazyGridState()
+    val reportScrolled = rememberUpdatedState(onScrolledChange)
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
+        }.collect { reportScrolled.value(it) }
+    }
     val context = LocalContext.current
     // 当前已添加的磁贴（含固定卡片、edit、exTile，用于过滤重复项）。
     // 必须用 currentTileSet 而不是 config.expandedTiles：创造模式下编辑的是某一层，
@@ -169,6 +185,7 @@ internal fun SystemTilePicker(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
+                state = gridState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .scrollEndHaptic(HapticFeedbackType.TextHandleMove),
@@ -247,7 +264,7 @@ internal fun SystemTilePicker(
  *
  * @param viewModel 磁贴配置 ViewModel（提供 Service 列表、搜索词与添加动作）
  * @param topPadding 列表顶部预留高度（= Sheet 下发的头部高度，含义同 [SystemTilePicker]）
- * @param sidePadding 列表内容左右留白（含义同 [SystemTilePicker]，两种风格统一 24dp）
+ * @param sidePadding 列表内容左右留白（含义同 [SystemTilePicker]，取 `sheetSideInset`：玻璃 16dp / 经典 24dp）
  * @param continuousAdd 「连续放置」是否开启
  * @param onDismissSheet 需要收起 Sheet 时调用（仅在未开启「连续放置」时被调用）
  */
@@ -258,7 +275,18 @@ internal fun ThirdPartyTilePicker(
     sidePadding: Dp,
     continuousAdd: Boolean,
     onDismissSheet: () -> Unit,
+    onScrolledChange: (Boolean) -> Unit = {},
 ) {
+    // 列表滚动状态：既交给 LazyVerticalGrid，也作为「头部下方是否已有内容」的信号上报给调用点，
+    // 决定标题栏里「连续放置」Chip 的玻璃材质（模糊 / 描边 / 阴影）要不要浮现——
+    // 与 miuix 头部按钮看 `materialProgress`、`isContentScrolled` 是同一个判断口径。
+    val gridState = rememberLazyGridState()
+    val reportScrolled = rememberUpdatedState(onScrolledChange)
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
+        }.collect { reportScrolled.value(it) }
+    }
     val context = LocalContext.current
 
     // 检查是否有 QUERY_ALL_PACKAGES 权限（没有就无法枚举其他应用的 Service）
@@ -424,6 +452,7 @@ internal fun ThirdPartyTilePicker(
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(4),
+                        state = gridState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .scrollEndHaptic(HapticFeedbackType.TextHandleMove)

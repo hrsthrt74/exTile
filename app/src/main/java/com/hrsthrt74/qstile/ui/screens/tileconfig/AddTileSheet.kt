@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppChip
-import com.hrsthrt74.qstile.ui.components.FullBleedSheetSideInset
 import com.hrsthrt74.qstile.ui.components.GlassSearchField
 import com.hrsthrt74.qstile.ui.components.SheetState
+import com.hrsthrt74.qstile.ui.components.sheetSideInset
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.TileConfigViewModel
@@ -42,14 +43,18 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.glass.Close
+import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 「添加磁贴」底部 Sheet：系统磁贴与第三方磁贴合并为同一个 Sheet。
@@ -82,7 +87,7 @@ import top.yukonga.miuix.kmp.material.GlassShadows
  * 列表必须一直铺到面板边缘（[AppBottomSheet] 的 `fullBleedContent = true` 把 Sheet 内边距置 0）：
  * 只要 Sheet 还留着内边距，列表视口就被缩在里面，滚动时内容会在面板内侧被硬切出一条边；
  * 左右留白改由列表的 `contentPadding`、头部浮层的 `padding`、以及标题行动作区（由 [AppBottomSheet]
- * 自动补）统一用 [FullBleedSheetSideInset]，两种风格一致。
+ * 自动补）统一用 [sheetSideInset]（玻璃 16dp / 经典 24dp）。
  *
  * 第三方磁贴服务的加载也在这里触发（首次切到第三方 Tab 才扫描），因为 Tab 状态是本组件的内部状态。
  *
@@ -105,8 +110,10 @@ fun AddTileSheet(
     // 都以整幅宽度为前提。
     //
     // 于是左右留白全部由内容自己给：列表 contentPadding、头部浮层的 padding、
-    // 以及标题行动作区（由 AppBottomSheet 自动补）统一用 24dp，两种风格一致。
-    val sheetSideInset = FullBleedSheetSideInset
+    // 以及标题行动作区（由 AppBottomSheet 自动补）统一用 [sheetSideInset]——
+    // 玻璃 16dp / 经典 24dp（铺满型的 Sheet insideMargin 是 0，
+    // 拿不到库自己施加的内边距，只能自己补）。
+    val sideInset = sheetSideInset()
 
     // 当前选中的来源 Tab：0 = 系统磁贴，1 = 第三方磁贴（关闭 Sheet 后复位为 0）
     var addTileTab by remember { mutableIntStateOf(0) }
@@ -145,12 +152,18 @@ fun AddTileSheet(
     // 玻璃控件在 backdrop 不可用时回退纯色。
     val headerBackdrop = rememberBlurBackdrop(enabled = isGlassStyle && themeSettings.enableBlur)
 
+    // 两个 Tab 各自「列表是否已滚动（头部下方有内容）」。
+    // 只有当前 Tab 的那份会生效：切换到第三方时系统列表可能已滚到一半，
+    // 不能拿它决定另一个 Tab 的头部状态。由两个 Picker 通过 onScrolledChange 回填。
+    val headerScrolledByTab = remember { mutableStateListOf(false, false) }
+    val headerScrolled = headerScrolledByTab[addTileTab]
+
     // 头部内容（TabRow ⇄ 搜索框，原位交叉淡入淡出 + 轻微缩放）。
     // 同一份内容两用：玻璃风格进 Sheet 的头部槽位，经典风格由 AppBottomSheet 放在列表上方。
     //
     // 左右留白**不要**在这里加：AppBottomSheet 已经把头部内容统一补到
-    // `FullBleedSheetSideInset`（与标题栏左右动作区同一套规则，此处 fullBleed = 24dp），
-    // 这里再加一份就会变成 48dp——表现为 TabRow / 搜索框明显比列表窄一圈。
+    // [sheetSideInset] 的宽度（与标题栏左右动作区同一套规则：玻璃 16dp / 经典 24dp），
+    // 这里再加一份就会翻倍——表现为 TabRow / 搜索框明显比列表窄一圈。
     // 底部让出 8dp：列表的 contentPadding.top 会再补 8dp，使首屏条目与头部之间留出呼吸感。
     val headerContent: @Composable () -> Unit = {
         Box(
@@ -238,32 +251,61 @@ fun AddTileSheet(
         }
     }
 
+    // 搜索 / 退出搜索：两种风格共用的点击逻辑（退出搜索时顺手清空当前 Tab 的搜索词）
+    val onSearchClick: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (searchActive) updateQuery("")
+        searchActive = !searchActive
+    }
+
     AppBottomSheet(
         state = state,
         title = stringResource(R.string.config_add_tiles),
-        // 标题栏左侧：搜索 / 退出搜索（退出时顺手清空当前 Tab 的搜索词）
+        // 标题栏左侧：搜索 / 退出搜索
+        //
+        // 玻璃风格用官方 [GlassIconButton]：它从 Sheet 头部的 `LocalGlassHeaderContext` 继承
+        // 44dp 玻璃胶囊（材质 / 描边 / 按压动效 / 滚动时的渐显），与 miuix demo 里 Sheet 头部按钮
+        // 完全同一套实现——不要自己画胶囊，也不要给它传 size / material，否则会脱离头部上下文。
+        // 图标同时换成玻璃图标集（`MiuixIcons.Glass.*`，线宽与胶囊材质配套），
+        // 并按 demo 用 `onSurface` 着色（默认的 LocalContentColor 在玻璃头部里偏淡）。
+        // 经典风格保持原来的普通 [IconButton] + 实心图标。
         startAction = {
-            IconButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (searchActive) updateQuery("")
-                    searchActive = !searchActive
+            val searchDesc = stringResource(
+                if (searchActive) R.string.common_close else R.string.common_search
+            )
+            if (isGlassStyle) {
+                GlassIconButton(onClick = onSearchClick) {
+                    Icon(
+                        imageVector = if (searchActive) MiuixIcons.Glass.Close
+                        else MiuixIcons.Glass.Search,
+                        contentDescription = searchDesc,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
                 }
-            ) {
-                Icon(
-                    imageVector = if (searchActive) MiuixIcons.Close else MiuixIcons.Search,
-                    contentDescription = stringResource(
-                        if (searchActive) R.string.common_close else R.string.common_search
-                    ),
-                )
+            } else {
+                IconButton(onClick = onSearchClick) {
+                    Icon(
+                        imageVector = if (searchActive) MiuixIcons.Close else MiuixIcons.Search,
+                        contentDescription = searchDesc,
+                    )
+                }
             }
         },
         // 标题栏右侧：「连续放置」开关（自绘胶囊 Chip，靠底色区分开关态）
+        //
+        // 玻璃风格传 headerBackdrop → AppChip 走玻璃形态：常驻半透明底色 + 叠一层真实背景模糊
+        // （材质与左边 GlassIconButton 同源），静止时也有底、不会像一段普通文字。
+        // 经典风格 headerBackdrop 本来就是 null（rememberBlurBackdrop 只在该风格下录制），
+        // 于是 AppChip 自动退回实色胶囊，调用点不用再判断风格。
         endAction = {
             AppChip(
                 text = stringResource(R.string.config_add_continuous),
                 selected = continuousAdd,
                 onClick = { continuousAdd = !continuousAdd },
+                backdrop = headerBackdrop,
+                // 列表滚起来（头部下方有内容）后，玻璃材质才浮现：模糊 / 描边 / 阴影一起淡入。
+                // 静止时只有底色，没有描边和投影。
+                headerActive = headerScrolled,
             )
         },
         // 头部下方的 TabRow / 搜索框：玻璃风格进 Sheet 的浮层头部（随头部一起浮在列表之上、
@@ -278,7 +320,7 @@ fun AddTileSheet(
             searchActive = false
             continuousAdd = false
         },
-        // 列表铺满面板，左右留白由列表 contentPadding 与头部 padding 负责（见 sheetSideInset）
+        // 列表铺满面板，左右留白由列表 contentPadding 与头部 padding 负责（见 sideInset）
         fullBleedContent = true,
     ) { innerPadding ->
         // 头部让出的高度：玻璃风格 = Sheet 浮层头部的实测高度（拖动条 + 标题行 + TabRow/搜索框，
@@ -328,16 +370,19 @@ fun AddTileSheet(
                     0 -> SystemTilePicker(
                         viewModel = viewModel,
                         topPadding = topPadding,
-                        sidePadding = sheetSideInset,
+                        sidePadding = sideInset,
                         continuousAdd = continuousAdd,
                         onDismissSheet = { state.dismiss() },
+                        // 只写自己那份：另一个 Tab 的滚动状态互不影响
+                        onScrolledChange = { headerScrolledByTab[0] = it },
                     )
                     else -> ThirdPartyTilePicker(
                         viewModel = viewModel,
                         topPadding = topPadding,
-                        sidePadding = sheetSideInset,
+                        sidePadding = sideInset,
                         continuousAdd = continuousAdd,
                         onDismissSheet = { state.dismiss() },
+                        onScrolledChange = { headerScrolledByTab[1] = it },
                     )
                 }
             }

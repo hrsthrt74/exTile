@@ -14,44 +14,77 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.glass.Close
+import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
 /**
- * 玻璃风格 Sheet 内容左右额外补回的外边距。
+ * Sheet 内容左右留白：玻璃 16dp / 经典 24dp。
  *
- * miuix 0.9.5-beta04 把 [GlassBottomSheet] 的默认内边距由经典 Sheet 的 24dp
- * （`BottomSheetDefaults.insideMargin`）换成了自己的 `GlassBottomSheetDefaults.InsideMargin` = 12dp，
- * 于是玻璃风格下所有 Sheet 内容突然比之前贴边一倍，而经典 [WindowBottomSheet] 仍是 24dp，
- * 两种风格的左右留白就此对不上。
+ * 经典 [WindowBottomSheet] 用库默认的 `BottomSheetDefaults.insideMargin` = `DpSize(24.dp, 0.dp)`；
+ * 玻璃 [GlassBottomSheet] 的库默认值是 `GlassBottomSheetDefaults.InsideMargin` = `DpSize(12.dp, 0.dp)`
+ * （0.9.5-beta04 从 24dp 收窄到 12dp），但官方 demo 的 12dp 在小米 17 这类窄边框屏上显得太贴边，
+ * 所以本项目玻璃风格**显式传 16dp**（见 [AppBottomSheet] 里的 `sheetInsideMargin`）。
+ * 16 是「官方 12」与「经典 24」之间的折中：比 classic 紧凑，又不像 demo 那样贴到边上。
  *
- * 这里在**内容侧**补回这 12dp 的差额（而不是给 Sheet 传 `insideMargin`）：
- * - 给 Sheet 加内边距会连带把标题栏、拖动条、以及「列表铺满 Sheet、头部浮在上层」这类
- *   贴边布局（添加磁贴 Sheet）一起推开，且两种风格还得各写一套数值；
- * - 加在内容上则只影响「内容的左右外边距」，Sheet 自身的几何（圆角、宽度、拖动条）完全不变。
+ * 关键：miuix 的 `insideMargin.width` 由库自己施加在**头部**（拖动条 / 标题行 / 标题行动作区 /
+ * `headerBottomContent`）与**正文**两处（`BottomSheetContentLayout` 的 `headerContent` 和 `bodyContent`
+ * 都 `.padding(horizontal = insideMargin.width)`）。所以普通 Sheet 的内容**不需要**我们再补任何左右
+ * padding——数值只能通过 `insideMargin` 给，补在内容上就是叠一层。
  *
- * 需要「铺满」的 Sheet（如添加磁贴：列表要一直铺到面板边缘，顶部淡出遮罩、玻璃头部采样的
- * backdrop、Tab 切换的横向滑动都以整幅宽度为前提）用 `fullBleedContent = true` 关掉这层
- * 容器级外边距，改在内容内部对此常量自行留白——否则列表视口被整体缩进，滑动时内容会在
- * 面板内侧被硬切出一条边。
+ * 只有两类地方需要显式拿到这个数值（都用 [sheetSideInset]）：
+ * - `fullBleedContent = true` 的 Sheet：`insideMargin` 被置 0，头部与正文都不再有内边距；
+ * - [AppBottomSheet] 内部给「铺满型」的标题行动作区 / 头部槽位补边。
+ *
+ * 历史：本项目曾为了让两种风格切换时内容不跳，在玻璃态给内容额外补 12dp（凑成 24dp，即两种风格都
+ * 24dp）。之后先改成跟官方 demo 完全一致（12dp），观感太贴边，最终定为 16dp。
  */
-internal val GlassSheetContentExtraInset = 12.dp
+internal val GlassSheetSideInset = 16.dp
+internal val ClassicSheetSideInset = 24.dp
 
 /**
- * 「铺满型」Sheet（`fullBleedContent = true`）由内容自己负责的左右留白，取经典 Sheet 的默认内边距 24dp。
+ * 当前应用风格下 Sheet 内容的左右留白：玻璃 [GlassSheetSideInset]（16dp）/ 经典 [ClassicSheetSideInset]（24dp）。
  *
- * 这类 Sheet 会把 Sheet 的 `insideMargin` 置 0（见 [AppBottomSheet]）：只有内边距为 0，列表视口才真正
- * 铺到面板边缘，Tab 切换的横向滑动/淡出才只在面板边缘被裁，而不会在面板内侧露出一条「内容突然消失」
- * 的硬边。留白改由列表 `contentPadding`、头部浮层的 `padding`、以及标题行动作区的 padding 提供。
+ * 只给「自己做留白」的地方用（铺满型 Sheet 的列表 `contentPadding` / 头部 padding，以及
+ * [AppBottomSheet] 里铺满型的标题行动作区）。普通 Sheet 的留白由 miuix 按 `insideMargin` 施加，
+ * **不要**再用它加一遍。
  */
-internal val FullBleedSheetSideInset = 24.dp
+@Composable
+internal fun sheetSideInset(): Dp =
+    if (LocalThemeSettings.current.progressiveBlur) GlassSheetSideInset else ClassicSheetSideInset
+
+/**
+ * Sheet 内容底部在「各 Sheet 自己给的避让」之上再补的一点留白。
+ *
+ * 各 Sheet 自己给的是 `sheetBottomPadding()` = 导航条 + 8dp，而左右留白现在是 16dp（玻璃）——
+ * 底部比左右还紧，会明显「贴底」。这里在**容器**底部统一再补 8dp，使实际底部留白 ≈
+ * 导航条 + 16dp，与左右基本齐平，也与官方 demo 的
+ * `.navigationBarsPadding().padding(bottom = 16.dp)` 一致。
+ *
+ * 只作用于**非**铺满型 Sheet：添加磁贴那类铺满型列表底部本来就有 64dp 的手势区留白，
+ * 再补只会白缩短一截视口。
+ */
+internal val SheetContentBottomInset = 8.dp
 
 /**
  * 底部 Sheet 的显示状态。
@@ -132,14 +165,19 @@ fun rememberSheetState(initialShow: Boolean = false): SheetState =
  *   玻璃风格走官方头部槽位（`GlassBottomSheet(headerBottomContent = ...)`），
  *   经典风格退化为内容顶部的一行——两种风格的横向补边由本组件统一处理，调用点不要再自己加左右 padding
  * @param allowDismiss 是否允许通过拖拽 / 返回手势 / 点击遮罩关闭；为 false 时这些操作不生效
+ * @param showCloseAction 是否在标题栏**左槽位**放一个默认的「关闭 Sheet」按钮；默认跟随 [allowDismiss]
+ *   （能关就给按钮关）。调用点自己传了 [startAction] 时这个参数不起作用——左槽位只有一个位置，
+ *   以调用点的为准（例如「添加磁贴」Sheet 左槽位是搜索按钮，那里没地方再放关闭）。
+ *   玻璃风格走 [GlassIconButton]（继承 Sheet 头部的 44dp 玻璃胶囊），经典风格是普通 [IconButton]。
  * @param enableNestedScroll 是否启用内容的嵌套滚动（用于下拉关闭联动）
  * @param onDismissed 关闭动画完成后的回调（用于清理临时状态）；注意 show 为 false 但从未显示时不会触发
  * @param maxHeightFraction 内容区最大高度占窗口高度的比例。
  *   超高的内容（如可滚动列表）会在受限高度内滚动，避免 sheet 几乎占满整屏；
  *   注意约束作用于内容区，面板顶部的拖动条/标题会在此基础上叠加数十 dp
- * @param fullBleedContent 内容是否「铺满」面板左右边缘（Sheet 的 `insideMargin` 置 0、不加容器级外边距）。
- *   默认 false：内容左右各留 12dp（玻璃风格）以对齐经典风格的 24dp。
- *   设为 true 时由内容自己在内部留白（[FullBleedSheetSideInset]）——用于「列表要铺满、头部浮在上层」
+ * @param fullBleedContent 内容是否「铺满」面板左右边缘（Sheet 的 `insideMargin` 置 0、不加容器级内边距）。
+ *   默认 false：左右留白交给 Sheet 的 `insideMargin`——玻璃 16dp / 经典 24dp（见 [GlassSheetSideInset]），
+ *   即与官方 demo 完全一致，本组件不再额外补边。
+ *   设为 true 时由内容自己按 [sheetSideInset] 留白——用于「列表要铺满、头部浮在上层」
  *   的 Sheet（添加磁贴），那里顶部淡出遮罩、玻璃头部采样的 backdrop、Tab 切换的横向滑动都需要
  *   整幅宽度；只要 Sheet 还有内边距，列表视口就被缩在里面，滑动时内容会在面板内侧被硬切出一条边。
  *   同时这类 Sheet 的顶部内边距不会被容器消费，而是交给内容自己（见 [contentExtendsUnderHeader]）。
@@ -166,6 +204,7 @@ fun AppBottomSheet(
     endAction: (@Composable () -> Unit)? = null,
     headerBottomContent: (@Composable () -> Unit)? = null,
     allowDismiss: Boolean = true,
+    showCloseAction: Boolean = allowDismiss,
     enableNestedScroll: Boolean = true,
     onDismissed: (() -> Unit)? = null,
     maxHeightFraction: Float = 0.85f,
@@ -181,19 +220,28 @@ fun AppBottomSheet(
     // 随应用风格开关切换：true=玻璃风格 GlassBottomSheet，false=经典 WindowBottomSheet
     val glassStyle = LocalThemeSettings.current.progressiveBlur
 
-    // 玻璃风格的左右留白比经典风格窄 12dp（见 [GlassSheetContentExtraInset]），在内容侧补回；
-    // 经典风格的 Sheet 自带 24dp，无需补偿，保持 0。
-    // 铺满型内容（fullBleedContent）不在这里补，由内容自己留白（此时 Sheet 的内边距也是 0）。
-    val contentSideInset = if (glassStyle && !fullBleedContent) GlassSheetContentExtraInset else 0.dp
+    // 左右留白：两种风格的**普通** Sheet 全部由 Sheet 自己的 `insideMargin` 施加
+    // （玻璃 16dp / 经典 24dp，见 [sheetInsideMargin]；`BottomSheetContentLayout` 里
+    // headerContent 与 bodyContent 各有一层 `padding(horizontal = insideMargin.width)`），
+    // 内容侧**不能**再补：早先「玻璃态补 12dp」的补偿已删除，再补一次就是 16+12=28 / 24+12=36。
+    //
+    // 只有铺满型 Sheet 需要我们自己补——它的 insideMargin 被置 0，头部和正文都贴边了。
+    val fullBleedSideInset = if (fullBleedContent) sheetSideInset() else 0.dp
 
-    // 标题行左右动作区的补边：普通 Sheet 只需补玻璃风格的那 12dp；
-    // 铺满型 Sheet 的 Sheet 内边距是 0，两种风格都要补满 24dp。
-    val headerActionInset = when {
-        fullBleedContent -> FullBleedSheetSideInset
-        glassStyle -> GlassSheetContentExtraInset
-        else -> 0.dp
+    // 标题行左右动作区 / 头部槽位的补边：普通 Sheet 的头部已被 insideMargin.width 缩进，
+    // 恒为 0；铺满型 Sheet 补当前风格的留白（玻璃 16dp / 经典 24dp），
+    // 这样动作区、头部槽位、内容三者的左右边缘依然对齐。
+    val headerActionInset = fullBleedSideInset
+    // 左槽位最终内容：调用点给了 startAction 就用它，否则放默认的关闭按钮。
+    // 注意要在补边（headerActionInset）之前决定，补边对两者一视同仁。
+    val autoCloseAction: (@Composable () -> Unit)? = if (showCloseAction) {
+        { SheetCloseAction(state = state) }
+    } else {
+        null
     }
-    val sheetStartAction: (@Composable () -> Unit)? = startAction?.let { action ->
+    val resolvedStartAction: (@Composable () -> Unit)? = startAction ?: autoCloseAction
+
+    val sheetStartAction: (@Composable () -> Unit)? = resolvedStartAction?.let { action ->
         if (headerActionInset > 0.dp) {
             {
                 Box(modifier = Modifier.padding(start = headerActionInset)) {
@@ -216,12 +264,16 @@ fun AppBottomSheet(
         }
     }
 
-    // Sheet 自身的内边距：铺满型置 0（留白交给内容），否则用各风格默认值。
-    // 这里显式传默认值，避免「不传」和「传 0」在两种风格下混淆。
+    // Sheet 自身的内边距：铺满型置 0（留白交给内容），否则给当前风格的左右留白。
+    // - 玻璃：**显式**传 [GlassSheetSideInset]（16dp）。库默认是 12dp，直接用默认值会太贴边；
+    //   这个值只影响头部/正文的横向缩进，不改面板几何（宽度、圆角、拖动条位置都不变）。
+    // - 经典：用库默认的 `BottomSheetDefaults.insideMargin`（24dp）。
+    // 高度分量恒为 0：底部留白统一由内容容器的 [SheetContentBottomInset] 给，
+    // 两种风格才不会各自算一套。
     val sheetInsideMargin = if (fullBleedContent) {
         DpSize(0.dp, 0.dp)
     } else if (glassStyle) {
-        GlassBottomSheetDefaults.InsideMargin
+        DpSize(GlassSheetSideInset, 0.dp)
     } else {
         BottomSheetDefaults.insideMargin
     }
@@ -245,8 +297,9 @@ fun AppBottomSheet(
     // 内容区共用：限制最大高度为窗口高度的 maxHeightFraction（内容少时按实际高度，
     // 内容超高时可滚动列表在受限高度内滚动）。
     // 同时标记「内容位于浮层内」：磁贴格子会自动改用紧凑尺寸（64dp），调用方无需传参。
-    // 左右外边距只加在这里（内容侧），Sheet 本身的宽度 / 圆角 / 拖动条保持不变；
-    // 唯一的例外是铺满型 Sheet 把 insideMargin 置 0（见下），留白同样落在内容侧。
+    // 左右内边距**不加**在这里：普通 Sheet 由 Sheet 的 insideMargin 处理（玻璃 16dp / 经典 24dp），
+    // 铺满型 Sheet 的 insideMargin 为 0、留白由内容自己按 [sheetSideInset] 给。
+    // 这里只补底部一点留白（[SheetContentBottomInset]），见下。
     //
     // 顶部内边距（innerPadding）来自玻璃 Sheet 的浮层头部：rc01 起标题栏不再单独占一行，
     // 而是覆盖在内容之上，头部实测高度用 PaddingValues 回传给内容，由内容决定谁来让出来：
@@ -254,6 +307,8 @@ fun AppBottomSheet(
     // - 开了 contentExtendsUnderHeader 则原样交给内容（滚动容器自己消费），
     //   这样列表视口铺满到面板顶端、条目能滑到头部下方（「延伸到顶部」）。
     val contentOwnsHeaderPadding = fullBleedContent || contentExtendsUnderHeader
+    // 底部额外留白：铺满型不补（它的列表底部自带 64dp 手势区留白），其余统一补 8dp
+    val contentBottomInset = if (fullBleedContent) 0.dp else SheetContentBottomInset
     val sheetContent: @Composable (PaddingValues) -> Unit = { innerPadding ->
         CompositionLocalProvider(LocalTileCellInOverlay provides true) {
             // 高度上限要按「让位方式」换算，否则两种模式会差一整个头部：
@@ -262,13 +317,16 @@ fun AppBottomSheet(
             // - 内容自己让位：heightIn 直接约束整块内容（里面已经含了头部让位段），
             //   若仍写 maxContentHeight，Sheet 就比原来矮了一个头部（首屏可见内容少一截）。
             //   因此这里必须把头部高度补回上限，两种模式的总高才一致。
+            //
+            // 底部留白放在 heightIn **内侧**（链上更靠后 = 更靠近内容）：这样它算在高度上限之内，
+            // 面板总高不会被它顶出 maxHeightFraction 之外。
             val headerHeight = if (contentOwnsHeaderPadding) innerPadding.calculateTopPadding() else 0.dp
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (contentOwnsHeaderPadding) Modifier else Modifier.padding(innerPadding))
                     .heightIn(max = maxContentHeight + headerHeight)
-                    .padding(horizontal = contentSideInset)
+                    .padding(bottom = contentBottomInset)
             ) {
                 content(if (contentOwnsHeaderPadding) innerPadding else PaddingValues(0.dp))
             }
@@ -320,5 +378,94 @@ fun AppBottomSheet(
                 }
             },
         )
+    }
+}
+
+/**
+ * 标题栏左槽位的默认关闭按钮（[AppBottomSheet] 在调用点没给 `startAction` 时自动放进去）。
+ *
+ * - 玻璃风格：[GlassIconButton]——它在 Sheet 头部会从 `LocalGlassHeaderContext` 继承 44dp 玻璃胶囊
+ *   （材质 / 描边 / 按压动效 / 滚动渐显），与官方 demo 里的头部按钮完全同一套实现。
+ *   没有 backdrop 时（调试工具页、Oobe 这类独立 Activity 没有 `LocalOverlayBackdrop`）它会退化成
+ *   实色胶囊，仍然看得见，不会出现「摸不到按钮」。
+ * - 经典风格：普通 [IconButton] + 实心 X 图标，与改造前的标题栏动作区观感一致。
+ *
+ * 点击先补一次长按档触觉（与 AppChip、搜索按钮同一约定），再走 [SheetState.dismiss]——
+ * 与点遮罩 / 返回手势是同一条路径，退场动画与 `onDismissed` 清理都照常触发。
+ */
+@Composable
+private fun SheetCloseAction(state: SheetState) {
+    SheetHeaderIconAction(
+        onClick = { state.dismiss() },
+        classicIcon = MiuixIcons.Close,
+        glassIcon = MiuixIcons.Glass.Close,
+        contentDescription = stringResource(R.string.common_close),
+    )
+}
+
+/**
+ * 标题栏右槽位的「确定 / 保存」图标按钮（`MiuixIcons.Ok`）。
+ *
+ * 给「在 Sheet 里填一个值然后确认」的场景用：把确认动作从内容区的大按钮搬到标题栏右槽位，
+ * 输入框独占内容，Sheet 更矮、也不用滚到底才能保存。
+ * 与 [SheetCloseAction] 同一套实现（玻璃继承头部胶囊 / 经典普通图标按钮 / 都会补触觉反馈），
+ * 点击后**不自动关闭** Sheet——是否关闭由调用点在 `onClick` 里决定（保存失败想留在原地时就不用关）。
+ *
+ * @param onClick 点击回调；调用点自行决定保存逻辑与是否 `dismiss()`
+ * @param contentDescription 无障碍描述；默认「保存」
+ */
+@Composable
+internal fun SheetOkAction(
+    onClick: () -> Unit,
+    contentDescription: String = stringResource(R.string.common_save),
+) {
+    SheetHeaderIconAction(
+        onClick = onClick,
+        classicIcon = MiuixIcons.Ok,
+        glassIcon = MiuixIcons.Glass.Ok,
+        contentDescription = contentDescription,
+    )
+}
+
+/**
+ * Sheet 标题栏图标按钮的两种形态（内部共用）：玻璃风格 [GlassIconButton] / 经典风格 [IconButton]。
+ *
+ * 玻璃形态不传 `size` / `material` / `shape`：它在 Sheet 头部会从 `LocalGlassHeaderContext`
+ * 继承 44dp 玻璃胶囊（材质 / 描边 / 按压动效 / 滚动渐显），传了反而会脱离头部上下文。
+ * 图标都按 `onSurface` 着色——玻璃头部里默认的 `LocalContentColor` 偏淡，看着发虚。
+ * 两种形态都先补一次长按档触觉（与 AppChip 一致）。
+ *
+ * @param onClick 点击回调
+ * @param classicIcon 经典风格的实心图标
+ * @param glassIcon 玻璃风格的玻璃图标集图标（线宽与胶囊材质配套）
+ * @param contentDescription 无障碍描述
+ */
+@Composable
+private fun SheetHeaderIconAction(
+    onClick: () -> Unit,
+    classicIcon: ImageVector,
+    glassIcon: ImageVector,
+    contentDescription: String,
+) {
+    val haptic = LocalHapticFeedback.current
+    val onClickWithHaptic: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onClick()
+    }
+    if (LocalThemeSettings.current.progressiveBlur) {
+        GlassIconButton(onClick = onClickWithHaptic) {
+            Icon(
+                imageVector = glassIcon,
+                contentDescription = contentDescription,
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    } else {
+        IconButton(onClick = onClickWithHaptic) {
+            Icon(
+                imageVector = classicIcon,
+                contentDescription = contentDescription,
+            )
+        }
     }
 }
