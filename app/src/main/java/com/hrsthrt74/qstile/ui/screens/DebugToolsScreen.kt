@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -81,6 +83,8 @@ import com.hrsthrt74.qstile.ui.components.rememberTileIcon
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -95,6 +99,7 @@ import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Undo
@@ -306,54 +311,51 @@ fun DebugToolsScreen() {
             ) {
 
             // ===== 操作 =====
+            // 第一组：两个「创建」入口单独拆成一张卡片，标题染 primary 色突出强调
             item {
-                SmallTitle(text = stringResource(R.string.debug_section_actions))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { addTileSheetState.show() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.debug_add_tile))
-                        }
-
-                        Button(
+                    Column {
+                        // 打开「添加系统磁贴」Sheet
+                        DebugActionRow(
+                            title = stringResource(R.string.debug_add_tile),
+                            highlight = true,
+                            onClick = { addTileSheetState.show() }
+                        )
+                        // 打开「添加自定义磁贴」Sheet（先清空上次输入）
+                        DebugActionRow(
+                            title = stringResource(R.string.debug_add_custom),
+                            highlight = true,
                             onClick = {
                                 customTileInput = ""
                                 addCustomTileSheetState.show()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.debug_add_custom))
-                        }
+                            }
+                        )
+                    }
+                }
+            }
 
-                        Button(
-                            onClick = { capabilitySheetState.show() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.debug_capability))
-                        }
-
-                        // 预览「新特性导览」Sheet（正式入口见 App.kt：老用户升级后自动弹一次），
-                        // 这里给一个随时可看的入口，方便调版式
-                        Button(
-                            onClick = { whatsNewSheetState.show() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.debug_open_whats_new))
-                        }
-
-                        // 清除「已看过本轮导览」记录：清掉后杀掉应用重进，会自动弹出导览，
-                        // 用来验证「老用户升级后自动弹一次」这条链路
-                        Button(
-                            onClick = {
+            // 第二组：其余调试入口，常规文字色
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Column {
+                        // 动作清单：标题 -> 点击回调。逐项渲染，行间不加分割线
+                        val actions = listOf<Pair<String, () -> Unit>>(
+                            // 打开「能力开关」调试 Sheet
+                            stringResource(R.string.debug_capability) to { capabilitySheetState.show() },
+                            // 预览「新特性导览」Sheet（正式入口见 App.kt：老用户升级后自动弹一次），
+                            // 这里给一个随时可看的入口，方便调版式
+                            stringResource(R.string.debug_open_whats_new) to { whatsNewSheetState.show() },
+                            // 清除「已看过本轮导览」记录：清掉后杀掉应用重进，会自动弹出导览，
+                            // 用来验证「老用户升级后自动弹一次」这条链路
+                            stringResource(R.string.debug_reset_whats_new) to {
                                 scope.launch {
                                     ConfigRepository.clearWhatsNewSeenTour(context)
                                     Toast.makeText(
@@ -362,63 +364,43 @@ fun DebugToolsScreen() {
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.debug_reset_whats_new))
-                        }
+                            }
+                        )
 
-                        // 更改应用语言
-                        Button(
-                            onClick = {
-                                try {
-                                    val intent =
-                                        Intent(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
-                                            data = "package:${context.packageName}".toUri()
-                                        }
-                                    context.startActivity(intent)
-                                } catch (e: Exception) {
-                                    // 兜底：个别 ROM 缺少该设置页时避免直接崩溃
-                                    Toast.makeText(context, operationFailedToastTemplate.format(e.message ?: ""), Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.debug_app_locale))
+                        actions.forEach { (title, onAction) ->
+                            DebugActionRow(title = title, onClick = onAction)
                         }
-
-//                        Button(
-//                            onClick = {
-//                                val debugInfo = buildString {
-//                                    appendLine("=== exTile 调试信息 ===")
-//                                    appendLine("Shizuku 已安装: ${if (shizukuInstalled) "是" else "否"}")
-//                                    appendLine("Shizuku 运行中: ${if (shizukuRunning) "是" else "否"}")
-//                                    appendLine("WRITE_SECURE_SETTINGS: ${if (hasWriteSecureSettings) "已授权" else "未授权"}")
-//                                    appendLine("QUERY_ALL_PACKAGES: ${if (hasQueryAllPackages) "已授权" else "未授权"}")
-//                                    appendLine("展开磁贴: ${config.expandedTiles.joinToString(", ")}")
-//                                    appendLine("收起磁贴: ${config.collapsedTiles.joinToString(", ")}")
-//                                    appendLine("系统磁贴数: ${currentTiles.size}")
-//                                    appendLine("sysui_qs_tiles: $currentSysuiTiles")
-//                                    appendLine("设备: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
-//                                    appendLine("SDK: ${android.os.Build.VERSION.SDK_INT}")
-//                                    appendLine("包名: ${context.packageName}")
-//                                    appendLine("版本: ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}")
-//                                }
-//                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-//                                clipboard.setPrimaryClip(ClipData.newPlainText("exTile debug", debugInfo))
-//                                Toast.makeText(context, "调试信息已复制到剪贴板", Toast.LENGTH_SHORT).show()
-//                            },
-//                            modifier = Modifier.fillMaxWidth()
-//                        ) {
-//                            Text("复制调试信息")
-//                        }
                     }
+                }
+            }
+
+            // 应用语言：跳系统的「应用语言」设置页，单独占一张卡（与上方调试入口分开）
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    DebugActionRow(
+                        title = stringResource(R.string.debug_app_locale),
+                        onClick = {
+                            try {
+                                val intent =
+                                    Intent(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
+                                        data = "package:${context.packageName}".toUri()
+                                    }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                // 兜底：个别 ROM 缺少该设置页时避免直接崩溃
+                                Toast.makeText(context, operationFailedToastTemplate.format(e.message ?: ""), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
                 }
             }
 
             // ===== 更新检查 =====
             item {
-                SmallTitle(text = stringResource(R.string.debug_section_update))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1068,6 +1050,38 @@ fun DebugToolsScreen() {
                 Text(stringResource(R.string.debug_add))
             }
         }
+    }
+}
+
+@Composable
+private fun DebugActionRow(title: String, highlight: Boolean = false, onClick: () -> Unit) {
+    // miuix 标准列表行：标题在左、箭头在右，点击整行触发回调。
+    // highlight = true 时标题使用主题 primary 色（用于「添加磁贴」这类主入口），
+    // 且不显示右箭头——纯文字主入口，视觉上更像「动作」而非「跳转」
+    if (highlight) {
+        BasicComponent(
+            title = title,
+            titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),
+            onClick = onClick
+        )
+    } else {
+        BasicComponent(
+            title = title,
+            titleColor = BasicComponentDefaults.titleColor(),
+            endActions = {
+                // 右箭头：尺寸 / 颜色照搬 miuix ArrowPreference 的箭头实现，
+                // 保证与设置页入口行的视觉完全一致
+                Image(
+                    imageVector = MiuixIcons.Basic.ArrowRight,
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .size(width = 10.dp, height = 16.dp)
+                )
+            },
+            onClick = onClick
+        )
     }
 }
 
