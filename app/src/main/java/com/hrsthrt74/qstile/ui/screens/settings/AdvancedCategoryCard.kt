@@ -31,13 +31,13 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.AiWriting
-import top.yukonga.miuix.kmp.icon.glass.Maintenance
-import top.yukonga.miuix.kmp.icon.glass.More
-import top.yukonga.miuix.kmp.icon.glass.PasteEditPoint
-import top.yukonga.miuix.kmp.icon.glass.SoundWave
-import top.yukonga.miuix.kmp.icon.glass.Start
-import top.yukonga.miuix.kmp.icon.glass.WiFi
+import top.yukonga.miuix.kmp.icon.symbol.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.MoreSettings
+import top.yukonga.miuix.kmp.icon.symbol.PasteEditPoint
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
+import top.yukonga.miuix.kmp.icon.symbol.Start
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
@@ -87,7 +87,7 @@ fun AdvancedCategoryCard(
 
     ExpandableSettingsCard(
         title = stringResource(R.string.settings_cat_advanced),
-        icon = MiuixIcons.Glass.Demibold.More,
+        icon = MiuixIcons.Symbol.MoreSettings,
         containerColor = Color(0xFF8C9DAF),
         expanded = viewModel.expandedCategory == SettingsViewModel.SettingsCategory.ADVANCED,
         onToggle = { viewModel.toggleCategory(SettingsViewModel.SettingsCategory.ADVANCED) }
@@ -129,7 +129,7 @@ fun AdvancedCategoryCard(
                         }
                     }
                 },
-                startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.WiFi) }
+                startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Wlan) }
             )
         }
 
@@ -151,7 +151,7 @@ fun AdvancedCategoryCard(
                     message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.AiWriting) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.AiWriting) }
         )
 
         // ===== 从系统导入磁贴：创造模式下系统里显示的是某一层，导进来只会污染普通配置 =====
@@ -164,7 +164,7 @@ fun AdvancedCategoryCard(
             },
             enabled = !viewModel.creativeModeEnabled,
             onClick = { importDialogState.show() },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.PasteEditPoint) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.PasteEditPoint) }
         )
 
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -194,7 +194,7 @@ fun AdvancedCategoryCard(
                     }
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.SoundWave) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.SoundWave) }
         )
 
         // ===== 调试工具：从顶栏下沉到这里的常驻入口 =====
@@ -205,7 +205,7 @@ fun AdvancedCategoryCard(
             onClick = {
                 context.startActivity(Intent(context, DebugToolsActivity::class.java))
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.Maintenance) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Maintenance) }
         )
 
         // ===== 重新运行首次配置引导 =====
@@ -217,7 +217,7 @@ fun AdvancedCategoryCard(
                     ConfigRepository.saveOobeCompleted(context, false)
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.Start) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Start) }
         )
     }
 }

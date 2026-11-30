@@ -31,7 +31,7 @@ import com.hrsthrt74.qstile.ui.components.ContainedIcon
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.UsageHelp
+import top.yukonga.miuix.kmp.icon.symbol.Rocket
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlin.random.Random
@@ -105,7 +105,7 @@ internal fun TipsCard(tips: List<String>) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             ContainedIcon(
-                icon = MiuixIcons.Glass.UsageHelp,
+                symbol = MiuixIcons.Symbol.Rocket,
                 containerColor = TipsIconColor
             )
             Spacer(modifier = Modifier.width(12.dp))

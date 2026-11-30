@@ -31,6 +31,8 @@ import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.TopLayer
 import com.hrsthrt74.qstile.ui.components.ActionMenuItem
 import com.hrsthrt74.qstile.ui.components.GlassActionMenu
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -43,11 +45,12 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.AddCircle
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Undo
+import top.yukonga.miuix.kmp.icon.symbol.AddCircle
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Undo
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.menu.WindowIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -127,7 +130,7 @@ fun TileConfigTopBar(
                 ActionMenuItem(
                     text = addTileMenuText,
                     summary = addTileMenuSummary,
-                    icon = MiuixIcons.AddCircle,
+                    icon = MiuixIcons.Symbol.AddCircle,
                     onClick = { currentOnAddTile() },
                 )
             ),
@@ -135,12 +138,12 @@ fun TileConfigTopBar(
             listOf(
                 ActionMenuItem(
                     text = importSystemMenuText,
-                    icon = MiuixIcons.Download,
+                    icon = MiuixIcons.Symbol.Download,
                     onClick = { currentOnImport() },
                 ),
                 ActionMenuItem(
                     text = clearMenuText,
-                    icon = MiuixIcons.Delete,
+                    icon = MiuixIcons.Symbol.Delete,
                     destructive = true,
                     onClick = { currentOnClear() },
                 ),
@@ -164,9 +167,10 @@ fun TileConfigTopBar(
                         enabled = item.enabled,
                         summary = item.summary,
                         icon = { iconModifier ->
-                            Icon(
-                                imageVector = item.icon,
+                            SymbolIcon(
+                                symbol = item.icon,
                                 contentDescription = null,
+                                weight = SymbolWeights.Normal,
                                 modifier = iconModifier,
                                 tint = if (item.destructive) {
                                     classicDestructiveColor
@@ -224,10 +228,13 @@ fun TileConfigTopBar(
                 // 与右侧三点菜单保持间距
                 modifier = Modifier.padding(end = 4.dp)
             ) {
-                Icon(
-                    MiuixIcons.Undo,
+                SymbolIcon(
+                    MiuixIcons.Symbol.Undo,
                     contentDescription = stringResource(R.string.config_undo_desc),
-                    modifier = Modifier.blur(blurRadius.dp)
+                    weight = SymbolWeights.Normal,
+                    modifier = Modifier
+                        .size(SymbolIconButtonSize)
+                        .blur(blurRadius.dp)
                 )
             }
         }
@@ -242,10 +249,13 @@ fun TileConfigTopBar(
                     floating = true,
                 ),
             ) {
-                Icon(
-                    MiuixIcons.More,
+                SymbolIcon(
+                    MiuixIcons.Symbol.More,
                     contentDescription = stringResource(R.string.config_more_desc),
-                    modifier = Modifier.glassPopupAnchorContent(glassMoreAnchor)
+                    weight = SymbolWeights.Normal,
+                    modifier = Modifier
+                        .size(SymbolIconButtonSize)
+                        .glassPopupAnchorContent(glassMoreAnchor)
                 )
             }
         } else {
@@ -257,7 +267,12 @@ fun TileConfigTopBar(
                 entries = classicMenuEntries,
                 collapseOnSelection = true,
             ) {
-                Icon(MiuixIcons.More, contentDescription = stringResource(R.string.config_more_desc))
+                SymbolIcon(
+                    MiuixIcons.Symbol.More,
+                    contentDescription = stringResource(R.string.config_more_desc),
+                    weight = SymbolWeights.Demibold,
+                    modifier = Modifier.size(SymbolIconButtonSize),
+                )
             }
         }
     }
@@ -288,9 +303,10 @@ fun TileConfigTopBar(
                 onDismissRequest = { showGlassMoreMenu = false },
                 anchor = glassMoreAnchor,
                 anchorContent = {
-                    Icon(
-                        MiuixIcons.More,
+                    SymbolIcon(
+                        MiuixIcons.Symbol.More,
                         contentDescription = stringResource(R.string.config_more_desc),
+                        weight = SymbolWeights.Normal,
                         modifier = Modifier.size(28.dp),
                     )
                 },

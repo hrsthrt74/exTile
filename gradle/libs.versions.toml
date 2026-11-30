@@ -14,7 +14,7 @@ datastorePreferences = "1.2.1"
 shizukuApi = "13.1.5"
 shizukuProvider = "13.1.5"
 materialIconsExtended = "1.7.8"
-miuix = "0.9.5-rc01"
+miuix = "0.9.5-rc03"
 navigationeventCompose = "1.1.2"
 reorderable = "3.1.0"
 devicecompat = "2.6"
@@ -48,10 +48,11 @@ shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuk
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizukuProvider" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIconsExtended" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
-miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-android", version.ref = "miuix" }
-# miuix-glass-icons：玻璃风格图标集（MiuixIcons.Glass.*，namespace top.yukonga.miuix.kmp.icon.glass），
-# 独立于 miuix-glass / miuix-icons，可单独引入。
-miuix-glass-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-icons-android", version.ref = "miuix" }
+# miuix-icons-symbol：内置可变字重符号图标库（MiuixIcons.Symbol.*，类型 VariableSymbol）。
+# 0.9.5-rc03 起它取代了旧的 miuix-icons（MiuixIcons.* 扩展/Basic 两组 ImageVector）与
+# miuix-glass-icons（MiuixIcons.Glass.*）——两个旧模块已从仓库删除，图标统一为
+# 「一份轮廓 + 连续字重（150f..700f）」，用 rememberSymbolPainter / Symbol / toImageVector 渲染。
+miuix-icons-symbol = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
 miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuix" }
 # miuix-glass：0.9.5 新增的玻璃材质组件库（GlassTopAppBar / GlassNavigationBar / GlassNavigationRail 等），

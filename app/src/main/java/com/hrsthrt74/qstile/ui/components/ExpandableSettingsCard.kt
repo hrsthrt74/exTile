@@ -11,18 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,10 +26,9 @@ import com.hrsthrt74.qstile.R
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -57,12 +52,75 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun ExpandableSettingsCard(
     title: String,
+    icon: VariableSymbol,
+    iconSize: Dp = 26.dp,
+    containerColor: Color? = null,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ExpandableSettingsCardImpl(
+        title = title,
+        expanded = expanded,
+        onToggle = onToggle,
+        content = content,
+        iconContent = {
+            ContainedIcon(symbol = icon, containerColor = containerColor, iconSize = iconSize)
+        },
+    )
+}
+
+/**
+ * 可展开的设置分类卡片（`ImageVector` 版本）。
+ *
+ * 给「图标不是 miuix 符号」的场景用——目前只有「关于」分类：
+ * 那里画的是应用自己的 `R.drawable.ic_settings_extile`（vector drawable → ImageVector）。
+ *
+ * @param title 分类标题
+ * @param icon 分类图标（ImageVector）
+ * @param iconSize 分类图标绘制尺寸
+ * @param containerColor 分类图标底色；null 表示跟随主题 primary
+ * @param expanded 是否处于展开状态
+ * @param onToggle 点击标题行时的回调
+ * @param content 展开后展示的设置项内容
+ */
+@Composable
+fun ExpandableSettingsCard(
+    title: String,
     icon: ImageVector,
     iconSize: Dp = 26.dp,
     containerColor: Color? = null,
     expanded: Boolean,
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
+) {
+    ExpandableSettingsCardImpl(
+        title = title,
+        expanded = expanded,
+        onToggle = onToggle,
+        content = content,
+        iconContent = {
+            ContainedIcon(icon = icon, containerColor = containerColor, iconSize = iconSize)
+        },
+    )
+}
+
+/**
+ * 两种图标来源共用的卡片实现：标题行（图标 + 标题 + 展开箭头）+ 展开内容。
+ *
+ * @param title 分类标题
+ * @param expanded 是否处于展开状态
+ * @param onToggle 点击标题行时的回调
+ * @param content 展开后展示的设置项内容
+ * @param iconContent 标题行左侧的分类图标槽位
+ */
+@Composable
+private fun ExpandableSettingsCardImpl(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+    iconContent: @Composable () -> Unit,
 ) {
     // 箭头旋转动画：展开时旋转 90°（指向下），收起时回到 0°（指向右）
     val arrowRotation by animateFloatAsState(
@@ -96,8 +154,8 @@ fun ExpandableSettingsCard(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 分类图标（通用组件「有底图标」）
-            ContainedIcon(icon = icon, containerColor = containerColor, iconSize = iconSize)
+            // 分类图标（通用组件「有底图标」，由调用方决定用符号还是 ImageVector）
+            iconContent()
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = title,
@@ -106,16 +164,9 @@ fun ExpandableSettingsCard(
                 color = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
-            // 展开/收起箭头图标，与 Preference 的箭头样式保持一致（10x16dp）
-            Icon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
-                contentDescription = if (expanded) stringResource(R.string.settings_collapse)
-                                    else stringResource(R.string.settings_expand),
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                modifier = Modifier
-                    .size(width = 10.dp, height = 16.dp)
-                    .rotate(arrowRotation)
-            )
+            // 展开/收起箭头：统一走 ForwardArrowIcon（内部照抄官方 ArrowPreference 的
+            // 「占位 10x16 + 放开约束 + 12x32 画布」写法，符号图标才不会缩成一小点）
+            ForwardArrowIcon(rotationZ = arrowRotation)
         }
         // 展开内容：与标题行之间用分隔线隔开，动画复用 AnimatedVisibility 默认展开/收起动画
         AnimatedVisibility(visible = expanded) {

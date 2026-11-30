@@ -27,7 +27,7 @@ import com.microsoft.clarity.modifiers.clarityUnmask
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.SoundWave
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -78,7 +78,7 @@ internal fun StatsCard(stats: TileStats) {
         ) {
             // 标题行：左「有底图标」+ 右标题
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ContainedIcon(MiuixIcons.Glass.SoundWave)
+                ContainedIcon(MiuixIcons.Symbol.SoundWave)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = stringResource(R.string.home_stats_title),

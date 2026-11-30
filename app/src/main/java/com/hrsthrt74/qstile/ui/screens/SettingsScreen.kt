@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +35,8 @@ import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.awaitStartupFrames
 import com.hrsthrt74.qstile.ui.components.DonateSheet
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.contentBottomPadding
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
@@ -55,13 +58,13 @@ import com.hrsthrt74.qstile.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
@@ -242,9 +245,11 @@ fun SettingsScreen() {
                         TopBarIconButton(onClick = {
                             context.startActivity(Intent(context, DebugToolsActivity::class.java))
                         }) {
-                            Icon(
-                                MiuixIcons.Glass.Maintenance,
-                                contentDescription = stringResource(R.string.debug_title)
+                            SymbolIcon(
+                                symbol = MiuixIcons.Symbol.Maintenance,
+                                contentDescription = stringResource(R.string.debug_title),
+                                weight = SymbolWeights.Normal,
+                                modifier = Modifier.size(SymbolIconButtonSize),
                             )
                         }
                     }

@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,12 +35,13 @@ import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppChip
 import com.hrsthrt74.qstile.ui.components.GlassSearchField
 import com.hrsthrt74.qstile.ui.components.SheetState
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.sheetSideInset
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.TileConfigViewModel
 import com.kyant.shapes.Capsule
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -48,10 +50,9 @@ import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Search
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -266,27 +267,32 @@ fun AddTileSheet(
         // 玻璃风格用官方 [GlassIconButton]：它从 Sheet 头部的 `LocalGlassHeaderContext` 继承
         // 44dp 玻璃胶囊（材质 / 描边 / 按压动效 / 滚动时的渐显），与 miuix demo 里 Sheet 头部按钮
         // 完全同一套实现——不要自己画胶囊，也不要给它传 size / material，否则会脱离头部上下文。
-        // 图标同时换成玻璃图标集（`MiuixIcons.Glass.*`，线宽与胶囊材质配套），
-        // 并按 demo 用 `onSurface` 着色（默认的 LocalContentColor 在玻璃头部里偏淡）。
-        // 经典风格保持原来的普通 [IconButton] + 实心图标。
+        // 图标走统一的可变字重符号：玻璃态用细字重（Normal，与玻璃胶囊材质配套）并按 demo
+        // 用 `onSurface` 着色（默认的 LocalContentColor 在玻璃头部里偏淡）；
+        // 经典态用粗字重（Demibold），接近原先实心图标的观感。
         startAction = {
             val searchDesc = stringResource(
                 if (searchActive) R.string.common_close else R.string.common_search
             )
             if (isGlassStyle) {
                 GlassIconButton(onClick = onSearchClick) {
-                    Icon(
-                        imageVector = if (searchActive) MiuixIcons.Glass.Close
-                        else MiuixIcons.Glass.Search,
+                    SymbolIcon(
+                        symbol = if (searchActive) MiuixIcons.Symbol.Close1
+                        else MiuixIcons.Symbol.Search,
                         contentDescription = searchDesc,
+                        weight = SymbolWeights.Normal,
                         tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(SymbolIconButtonSize),
                     )
                 }
             } else {
                 IconButton(onClick = onSearchClick) {
-                    Icon(
-                        imageVector = if (searchActive) MiuixIcons.Close else MiuixIcons.Search,
+                    SymbolIcon(
+                        symbol = if (searchActive) MiuixIcons.Symbol.Close1
+                        else MiuixIcons.Symbol.Search,
                         contentDescription = searchDesc,
+                        weight = SymbolWeights.Demibold,
+                        modifier = Modifier.size(SymbolIconButtonSize),
                     )
                 }
             }

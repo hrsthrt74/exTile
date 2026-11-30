@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,10 +31,11 @@ import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.AppTopBar
 import com.hrsthrt74.qstile.ui.LocalAppTopBarGlass
 import com.hrsthrt74.qstile.ui.TopBarIconButton
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.kyant.shapes.Capsule
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
@@ -44,8 +46,9 @@ import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
 
@@ -110,19 +113,22 @@ fun DocsScreen(initialTab: DocsTab) {
                 progressive = glassStyle,
                 navigationIcon = {
                     // 返回按钮跟随顶栏形态切换图标（照搬官方 demo 的 BackNavigationIcon）：
-                    // 玻璃态用 28dp 的 Glass.ChevronBackward，经典态用 24dp 的普通 Back。
+                    // 玻璃态用细线 chevron（Normal 字重），经典态用粗一点的实心箭头（Demibold）。
                     // TopBarIconButton 自身还会把按钮容器切成 GlassIconButton / IconButton。
                     TopBarIconButton(onClick = { (context as? DocsActivity)?.finish() }) {
                         if (LocalAppTopBarGlass.current) {
-                            Icon(
-                                imageVector = MiuixIcons.Glass.ChevronBackward,
+                            SymbolIcon(
+                                symbol = MiuixIcons.Symbol.ChevronBackward,
                                 contentDescription = stringResource(R.string.common_back),
-                                modifier = Modifier.padding(2.dp),
+                                weight = SymbolWeights.Normal,
+                                modifier = Modifier.size(SymbolIconButtonSize),
                             )
                         } else {
-                            Icon(
-                                imageVector = MiuixIcons.Back,
+                            SymbolIcon(
+                                symbol = MiuixIcons.Symbol.Back,
                                 contentDescription = stringResource(R.string.common_back),
+                                weight = SymbolWeights.Demibold,
+                                modifier = Modifier.size(SymbolIconButtonSize),
                             )
                         }
                     }

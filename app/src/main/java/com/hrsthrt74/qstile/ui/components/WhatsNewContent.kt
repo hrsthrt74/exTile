@@ -1,12 +1,12 @@
 package com.hrsthrt74.qstile.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.hrsthrt74.qstile.R
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.AiScan
-import top.yukonga.miuix.kmp.icon.glass.AiWriting
-import top.yukonga.miuix.kmp.icon.glass.SoundWave
+import top.yukonga.miuix.kmp.icon.symbol.AiScan
+import top.yukonga.miuix.kmp.icon.symbol.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
  * 「新特性导览」Sheet 的一条内容。
@@ -19,7 +19,7 @@ import top.yukonga.miuix.kmp.icon.glass.SoundWave
  * @param summaryRes 条目说明字符串资源
  */
 data class WhatsNewItem(
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     @StringRes val titleRes: Int,
     @StringRes val summaryRes: Int,
 )
@@ -53,19 +53,19 @@ object WhatsNewContent {
     val items: List<WhatsNewItem> = listOf(
         // 创造模式：AI 写作图标（创意/内容类）
         WhatsNewItem(
-            icon = MiuixIcons.Glass.Demibold.AiWriting,
+            icon = MiuixIcons.Symbol.AiWriting,
             titleRes = R.string.whats_new_item1_title,
             summaryRes = R.string.whats_new_item1_summary,
         ),
         // 全新视觉：AI 扫描图标（取景/观感类）
         WhatsNewItem(
-            icon = MiuixIcons.Glass.Demibold.AiScan,
+            icon = MiuixIcons.Symbol.AiScan,
             titleRes = R.string.whats_new_item2_title,
             summaryRes = R.string.whats_new_item2_summary,
         ),
         // 统计信息：声波图标（数据/趋势类）
         WhatsNewItem(
-            icon = MiuixIcons.Glass.Demibold.SoundWave,
+            icon = MiuixIcons.Symbol.SoundWave,
             titleRes = R.string.whats_new_item3_title,
             summaryRes = R.string.whats_new_item3_summary,
         ),

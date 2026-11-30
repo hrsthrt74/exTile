@@ -30,13 +30,13 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Rename
-import top.yukonga.miuix.kmp.icon.extended.Unpin
-import top.yukonga.miuix.kmp.icon.glass.MiHome
-import top.yukonga.miuix.kmp.icon.glass.OpenWithOtherApp
-import top.yukonga.miuix.kmp.icon.glass.PptNotes
-import top.yukonga.miuix.kmp.icon.glass.RepairFill
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Rename
+import top.yukonga.miuix.kmp.icon.symbol.Unpin
+import top.yukonga.miuix.kmp.icon.symbol.MiHome
+import top.yukonga.miuix.kmp.icon.symbol.OpenWithOtherApp
+import top.yukonga.miuix.kmp.icon.symbol.PptNotes
+import top.yukonga.miuix.kmp.icon.symbol.Repair1
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -121,7 +121,7 @@ fun GeneralCategoryCard(
 
     ExpandableSettingsCard(
         title = stringResource(R.string.settings_cat_general),
-        icon = MiuixIcons.Glass.RepairFill,
+        icon = MiuixIcons.Symbol.Repair1,
         expanded = viewModel.expandedCategory == SettingsViewModel.SettingsCategory.GENERAL,
         onToggle = { viewModel.toggleCategory(SettingsViewModel.SettingsCategory.GENERAL) }
     ) {
@@ -149,7 +149,7 @@ fun GeneralCategoryCard(
                         onCheckedChange = { enabled ->
                             viewModel.saveWordlessModeSync(context, enabled)
                         },
-                        startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.PptNotes) }
+                        startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.PptNotes) }
                     )
                 }
 
@@ -160,7 +160,7 @@ fun GeneralCategoryCard(
                     onCheckedChange = { enabled ->
                         viewModel.saveSmartDeviceControlSync(context, enabled)
                     },
-                    startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.MiHome) }
+                    startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.MiHome) }
                 )
 
                 SwitchPreference(
@@ -170,7 +170,7 @@ fun GeneralCategoryCard(
                     onCheckedChange = { enabled ->
                         viewModel.saveAutoCollapseOnClose(context, enabled)
                     },
-                    startAction = { PreferenceLeadingIcon(MiuixIcons.Unpin) }
+                    startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Unpin) }
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -203,7 +203,7 @@ fun GeneralCategoryCard(
             onSelectedIndexChange = { index ->
                 viewModel.saveTileIcon(context, index)
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Copy) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Copy) }
         )
 
         // ===== 磁贴名：设置 QS 面板中 exTile 磁贴显示的标签 =====
@@ -217,7 +217,7 @@ fun GeneralCategoryCard(
             onSelectedIndexChange = { index ->
                 viewModel.saveTileLabelPreset(context, index)
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Rename) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Rename) }
         )
 
         // 仅当选择了「自定义」时显示自定义名字输入入口
@@ -255,7 +255,7 @@ fun GeneralCategoryCard(
             onSelectedIndexChange = { index ->
                 viewModel.saveLongPressBehavior(context, displayedBehaviorValues[index])
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.OpenWithOtherApp) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.OpenWithOtherApp) }
         )
 
         // 仅当选择了「跳转到自定义应用」时显示应用选择入口

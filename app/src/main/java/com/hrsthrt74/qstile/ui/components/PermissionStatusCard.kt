@@ -27,8 +27,9 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -96,17 +97,18 @@ fun PermissionStatusCard(
                 // 底色随状态：已授权=品牌绿，加载中=中性灰，未授权=品牌红；
                 // Monet 动态取色开启时由组件统一压平为主题 primary。
                 ContainedIcon(
-                    icon = if (isLoading || status == ShizukuHelper.PermissionStatus.GRANTED) {
-                        MiuixIcons.Demibold.Ok
+                    symbol = if (isLoading || status == ShizukuHelper.PermissionStatus.GRANTED) {
+                        MiuixIcons.Symbol.Ok
                     } else {
-                        MiuixIcons.Demibold.Close
+                        MiuixIcons.Symbol.Close1
                     },
+                    weight = SymbolWeights.Demibold,
                     containerColor = when {
                         isLoading -> Color(0xFF8C9DAF)
                         status == ShizukuHelper.PermissionStatus.GRANTED -> Color(0xFF1DCD3C)
                         else -> Color(0xFFFA382E)
                     },
-                    iconSize = 22.dp
+                    // 不传 iconSize：用 ContainedIcon 的默认值（26dp），与首页其它卡片一致
                 )
 
                 Spacer(modifier = Modifier.width(12.dp))

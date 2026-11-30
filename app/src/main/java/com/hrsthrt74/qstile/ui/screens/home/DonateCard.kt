@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,13 +14,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.components.ContainedIcon
+import com.hrsthrt74.qstile.ui.components.ForwardArrowIcon
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.glass.Gift
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -54,7 +51,7 @@ internal fun DonateCard(onClick: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ContainedIcon(
-                    icon = MiuixIcons.FavoritesFill,
+                    symbol = MiuixIcons.Symbol.FavoritesFill,
                     containerColor = DonateIconColor
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -67,12 +64,7 @@ internal fun DonateCard(onClick: () -> Unit) {
                 )
                 // 右侧箭头：卡片外观上看不出可点，靠这个箭头表达「点开有内容」
                 // 尺寸与设置页可折叠卡片的箭头一致（10x16dp）
-                Icon(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    modifier = Modifier.size(width = 10.dp, height = 16.dp)
-                )
+                ForwardArrowIcon()
             }
         }
     }

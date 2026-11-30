@@ -6,13 +6,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -35,7 +36,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Stable
 class ActionMenuItem(
     val text: String,
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val summary: String? = null,
     val enabled: Boolean = true,
     val destructive: Boolean = false,
@@ -90,7 +91,9 @@ fun GlassActionMenu(
                     GlassPopupItem(
                         text = item.text,
                         summary = item.summary,
-                        icon = item.icon,
+                        // miuix 的 GlassPopupItem 仍只接受 ImageVector，这里按字重转一次
+                        // （转换结果由 remember 缓存，不会每次重组重建）
+                        icon = SymbolIconVector(item.icon, SymbolWeights.Normal),
                         enabled = item.enabled,
                         // 破坏性操作用错误色（文案与图标同色：GlassPopupItem 内部用同一个 color 画 icon）
                         contentColor = if (item.destructive) {

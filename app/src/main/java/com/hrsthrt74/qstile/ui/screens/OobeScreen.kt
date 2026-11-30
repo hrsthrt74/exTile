@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -69,6 +68,8 @@ import com.hrsthrt74.qstile.ui.MaxContentWidth
 import com.hrsthrt74.qstile.ui.components.AppDialog
 import com.hrsthrt74.qstile.ui.components.FeatureCard
 import com.hrsthrt74.qstile.ui.components.PermissionStatusCard
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
 import com.hrsthrt74.qstile.ui.components.rememberPermissionState
 import kotlinx.coroutines.delay
@@ -86,15 +87,17 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Backup
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Lock
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Backup
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -296,17 +299,17 @@ fun OobeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FeatureCard(
-                        icon = MiuixIcons.Demibold.GridView,
+                        icon = MiuixIcons.Symbol.GridView,
                         title = stringResource(R.string.oobe_feature_qs_title),
                         summary = stringResource(R.string.oobe_feature_qs_desc)
                     )
                     FeatureCard(
-                        icon = MiuixIcons.Demibold.Backup,
+                        icon = MiuixIcons.Symbol.Backup,
                         title = stringResource(R.string.oobe_feature_efficient_title),
                         summary = stringResource(R.string.oobe_feature_efficient_desc)
                     )
                     FeatureCard(
-                        icon = MiuixIcons.Demibold.Lock,
+                        icon = MiuixIcons.Symbol.Lock,
                         title = stringResource(R.string.oobe_feature_offline_title),
                         summary = stringResource(R.string.oobe_feature_offline_desc)
                     )
@@ -668,13 +671,13 @@ fun OobeScreen(
                         modifier = Modifier.padding(16.dp),
                         ) {
                         RuleRow(
-                            icon = MiuixIcons.ChevronForward,
+                            icon = MiuixIcons.Symbol.ChevronForward,
                             title = stringResource(R.string.oobe_rule_before_title),
                             summary = stringResource(R.string.oobe_rule_before_desc)
                         )
                         HorizontalDivider()
                         RuleRow(
-                            icon = MiuixIcons.ChevronBackward,
+                            icon = MiuixIcons.Symbol.ChevronBackward,
                             title = stringResource(R.string.oobe_rule_after_title),
                             summary = stringResource(R.string.oobe_rule_after_desc)
                         )
@@ -748,9 +751,10 @@ fun OobeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = MiuixIcons.Demibold.Ok,
+                SymbolIcon(
+                    symbol = MiuixIcons.Symbol.Ok,
                     contentDescription = null,
+                    weight = SymbolWeights.Demibold,
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(96.dp)
                 )
@@ -787,13 +791,25 @@ fun OobeScreen(
             navigationIcon = {
                 when (pagerState.currentPage) {
                     1 -> IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(0, animationSpec = pageChangeSpec) } }) {
-                        Icon(MiuixIcons.Back, contentDescription = stringResource(R.string.common_back))
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Back,
+                            contentDescription = stringResource(R.string.common_back),
+                            modifier = Modifier.size(SymbolIconButtonSize),
+                        )
                     }
                     2 -> IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(1, animationSpec = pageChangeSpec) } }) {
-                        Icon(MiuixIcons.Back, contentDescription = stringResource(R.string.common_back))
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Back,
+                            contentDescription = stringResource(R.string.common_back),
+                            modifier = Modifier.size(SymbolIconButtonSize),
+                        )
                     }
                     3 -> IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(2, animationSpec = pageChangeSpec) } }) {
-                        Icon(MiuixIcons.Back, contentDescription = stringResource(R.string.common_back))
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Back,
+                            contentDescription = stringResource(R.string.common_back),
+                            modifier = Modifier.size(SymbolIconButtonSize),
+                        )
                     }
                 }
             },
@@ -807,7 +823,11 @@ fun OobeScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     ) {
-                        Icon(MiuixIcons.Close, contentDescription = stringResource(R.string.oobe_skip))
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Close1,
+                            contentDescription = stringResource(R.string.oobe_skip),
+                            modifier = Modifier.size(SymbolIconButtonSize),
+                        )
                     }
                 }
             }
@@ -1066,9 +1086,10 @@ private fun UnsupportedDeviceCard(onLongPress: () -> Unit) {
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = MiuixIcons.Demibold.Close,
+            SymbolIcon(
+                symbol = MiuixIcons.Symbol.Close1,
                 contentDescription = null,
+                weight = SymbolWeights.Demibold,
                 // 图标用 error 色强调错误语义
                 tint = MiuixTheme.colorScheme.error,
                 modifier = Modifier.size(36.dp)
@@ -1114,9 +1135,10 @@ private fun ThirdPartyRomCard() {
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = MiuixIcons.Info,
+            SymbolIcon(
+                symbol = MiuixIcons.Symbol.Info,
                 contentDescription = null,
+                weight = SymbolWeights.Demibold,
                 // 图标用 error 色强调警示语义，中性卡片底避免与硬拦截的 errorContainer 卡混淆
                 tint = MiuixTheme.colorScheme.error,
                 modifier = Modifier.size(36.dp)
@@ -1142,7 +1164,7 @@ private fun ThirdPartyRomCard() {
  */
 @Composable
 private fun RuleRow(
-    icon: ImageVector,
+    icon: VariableSymbol,
     title: String,
     summary: String
 ) {
@@ -1150,9 +1172,10 @@ private fun RuleRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
+        SymbolIcon(
+            symbol = icon,
             contentDescription = null,
+            weight = SymbolWeights.Demibold,
             tint = MiuixTheme.colorScheme.primary,
             modifier = Modifier.graphicsLayer(rotationZ = -90f)
         )

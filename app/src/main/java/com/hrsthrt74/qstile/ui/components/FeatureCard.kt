@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -38,14 +38,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * 两种分支的内边距完全一致（卡内 0dp + 内容行 16dp），因此页面内观感与抽取前逐像素相同。
  *
- * @param icon 左侧图标（Miuix 图标集的 ImageVector）
+ * @param icon 左侧图标（miuix 可变字重符号）
  * @param title 标题（默认文字样式）
  * @param summary 说明文字（footnote1 + onSurfaceVariantSummary）
  * @param modifier 应用到卡片上的修饰符；调用点一般用 `Modifier.fillMaxWidth()`
  */
 @Composable
 fun FeatureCard(
-    icon: ImageVector,
+    icon: VariableSymbol,
     title: String,
     summary: String,
     modifier: Modifier = Modifier,
@@ -61,9 +61,12 @@ fun FeatureCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
+            // 字重固定 Demibold：原图标集（Glass.Demibold.Xxx / Demibold.Xxx）都是加粗档，
+            // 36dp 大图标用默认 Regular 会显得太细
+            SymbolIcon(
+                symbol = icon,
                 contentDescription = null,
+                weight = SymbolWeights.Demibold,
                 tint = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.size(36.dp)
             )

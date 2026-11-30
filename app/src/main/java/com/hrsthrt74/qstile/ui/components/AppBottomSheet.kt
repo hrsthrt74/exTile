@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -14,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -24,17 +24,16 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
@@ -342,6 +341,12 @@ fun AppBottomSheet(
             endAction = sheetEndAction,
             // 官方头部槽位：钉在标题下方、参与头部高度测量，列表的 innerPadding 会自动包含它
             headerBottomContent = sheetHeaderBottomContent ?: {},
+            // 渐进模糊头部（标题栏浮在内容之上、滚动时出现模糊带）。
+            // 关键：rc03 把该参数的默认值从 true 改成了 false（commit「default GlassBottomSheet
+            // progressiveBlur to false」），而本项目的整套 Sheet 观感（头部浮层 + 内容顶部让位 +
+            // 标题下方 TabRow/搜索框伸到头顶）都按「开启」设计，故这里**必须显式传 true**，
+            // 否则会退回堆叠式头部（内容起始位置和模糊带都没了）。
+            progressiveBlur = true,
             modifier = modifier,
             allowDismiss = allowDismiss,
             enableNestedScroll = enableNestedScroll,
@@ -397,14 +402,13 @@ fun AppBottomSheet(
 private fun SheetCloseAction(state: SheetState) {
     SheetHeaderIconAction(
         onClick = { state.dismiss() },
-        classicIcon = MiuixIcons.Close,
-        glassIcon = MiuixIcons.Glass.Close,
+        symbol = MiuixIcons.Symbol.Close1,
         contentDescription = stringResource(R.string.common_close),
     )
 }
 
 /**
- * 标题栏右槽位的「确定 / 保存」图标按钮（`MiuixIcons.Ok`）。
+ * 标题栏右槽位的「确定 / 保存」图标按钮（`MiuixIcons.Symbol.Ok`）。
  *
  * 给「在 Sheet 里填一个值然后确认」的场景用：把确认动作从内容区的大按钮搬到标题栏右槽位，
  * 输入框独占内容，Sheet 更矮、也不用滚到底才能保存。
@@ -421,8 +425,7 @@ internal fun SheetOkAction(
 ) {
     SheetHeaderIconAction(
         onClick = onClick,
-        classicIcon = MiuixIcons.Ok,
-        glassIcon = MiuixIcons.Glass.Ok,
+        symbol = MiuixIcons.Symbol.Ok,
         contentDescription = contentDescription,
     )
 }
@@ -435,16 +438,19 @@ internal fun SheetOkAction(
  * 图标都按 `onSurface` 着色——玻璃头部里默认的 `LocalContentColor` 偏淡，看着发虚。
  * 两种形态都先补一次长按档触觉（与 AppChip 一致）。
  *
+ * **字重分档（miuix 0.9.5-rc03 起）**：rc03 把图标统一成了可变字重符号（[VariableSymbol]），
+ * 不再有「extended 实心图标 / glass 细线图标」两套。这里用字重表达同一差异——玻璃态用
+ * [SymbolWeights.Normal]（更细，与玻璃胶囊材质配套），经典态用 [SymbolWeights.Demibold]
+ * （更粗，接近原先实心图标的观感）。
+ *
  * @param onClick 点击回调
- * @param classicIcon 经典风格的实心图标
- * @param glassIcon 玻璃风格的玻璃图标集图标（线宽与胶囊材质配套）
+ * @param symbol 符号图标（两种风格共用同一份轮廓，只换字重）
  * @param contentDescription 无障碍描述
  */
 @Composable
 private fun SheetHeaderIconAction(
     onClick: () -> Unit,
-    classicIcon: ImageVector,
-    glassIcon: ImageVector,
+    symbol: VariableSymbol,
     contentDescription: String,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -454,17 +460,22 @@ private fun SheetHeaderIconAction(
     }
     if (LocalThemeSettings.current.progressiveBlur) {
         GlassIconButton(onClick = onClickWithHaptic) {
-            Icon(
-                imageVector = glassIcon,
+            SymbolIcon(
+                symbol = symbol,
                 contentDescription = contentDescription,
+                weight = SymbolWeights.Normal,
                 tint = MiuixTheme.colorScheme.onSurface,
+                // 图标按钮统一 28dp（符号字形只占 em-box 的 60%~80%，24dp 会显小一号）
+                modifier = Modifier.size(SymbolIconButtonSize),
             )
         }
     } else {
         IconButton(onClick = onClickWithHaptic) {
-            Icon(
-                imageVector = classicIcon,
+            SymbolIcon(
+                symbol = symbol,
                 contentDescription = contentDescription,
+                weight = SymbolWeights.Demibold,
+                modifier = Modifier.size(SymbolIconButtonSize),
             )
         }
     }

@@ -13,9 +13,9 @@ import com.hrsthrt74.qstile.ui.components.SheetState
 import com.hrsthrt74.qstile.viewmodel.SettingsViewModel
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Backup
-import top.yukonga.miuix.kmp.icon.glass.AllSdCardData
-import top.yukonga.miuix.kmp.icon.glass.PhoneIcon
+import top.yukonga.miuix.kmp.icon.symbol.Backup
+import top.yukonga.miuix.kmp.icon.symbol.AllSdCardData
+import top.yukonga.miuix.kmp.icon.symbol.PhoneIcon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 /**
@@ -40,7 +40,7 @@ fun DataCategoryCard(
 ) {
     ExpandableSettingsCard(
         title = stringResource(R.string.settings_cat_data),
-        icon = MiuixIcons.Glass.AllSdCardData,
+        icon = MiuixIcons.Symbol.AllSdCardData,
         containerColor = Color(0xFFFA382E),
         expanded = viewModel.expandedCategory == SettingsViewModel.SettingsCategory.DATA,
         onToggle = { viewModel.toggleCategory(SettingsViewModel.SettingsCategory.DATA) }
@@ -53,7 +53,7 @@ fun DataCategoryCard(
                 viewModel.clearImportBackupJson()
                 backupRestoreSheetState.show()
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Backup) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Backup) }
         )
 
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -61,7 +61,7 @@ fun DataCategoryCard(
         ArrowPreference(
             title = stringResource(R.string.settings_view_sysui_title),
             onClick = { systemTilesSheetState.show() },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.PhoneIcon) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.PhoneIcon) }
         )
     }
 }

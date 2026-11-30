@@ -76,6 +76,8 @@ import com.hrsthrt74.qstile.ui.TopLayerState
 import com.hrsthrt74.qstile.ui.blurBarColors
 import com.hrsthrt74.qstile.ui.components.AppDialog
 import com.hrsthrt74.qstile.ui.components.LocalOverlayBackdrop
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconVector
 import com.hrsthrt74.qstile.ui.components.WhatsNewContent
 import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
@@ -93,7 +95,6 @@ import com.hrsthrt74.qstile.ui.toGlassShape
 import com.kyant.shapes.Capsule
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
@@ -114,14 +115,15 @@ import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.All
-import top.yukonga.miuix.kmp.icon.glass.HomeFill
-import top.yukonga.miuix.kmp.icon.glass.SettingsFill
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.All
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.drawEdgeStroke
 import top.yukonga.miuix.kmp.material.drawGlassMask
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
@@ -133,18 +135,18 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
  */
 sealed class Screen(@StringRes val titleRes: Int) {
     @Composable abstract fun icon(): ImageVector
-    /** 主页 Tab — drawable/home_outlined */
+    /** 主页 Tab —— 原 MiuixIcons.Glass.HomeFill，rc03 起统一为可变字重符号 */
     data object Home : Screen(R.string.nav_home) {
-        @Composable override fun icon() = MiuixIcons.Glass.HomeFill
+        @Composable override fun icon() = SymbolIconVector(MiuixIcons.Symbol.HomeScreen)
     }
-    /** 磁贴编辑 Tab — MIUIX Edit 图标 */
+    /** 磁贴编辑 Tab —— 原 MiuixIcons.Glass.All */
     data object Config : Screen(R.string.nav_config) {
 //        @Composable override fun icon() = MiuixIcons.Edit
-        @Composable override fun icon() = MiuixIcons.Glass.All
+        @Composable override fun icon() = SymbolIconVector(MiuixIcons.Symbol.All)
     }
-    /** 设置 Tab — MIUIX Settings 图标 */
+    /** 设置 Tab —— 应用设置图标（`MiuixIcons.Symbol.AppSettings`） */
     data object SettingPage : Screen(R.string.nav_settings) {
-        @Composable override fun icon() = MiuixIcons.Glass.SettingsFill
+        @Composable override fun icon() = SymbolIconVector(MiuixIcons.Symbol.AppSettings)
     }
 
     companion object {
@@ -514,10 +516,12 @@ private fun CompactScreenContent(
                                 drawGlassMask(buttonShape)
                             }
                     )
-                    Icon(
-                        imageVector = MiuixIcons.Glass.Demibold.Add,
+                    SymbolIcon(
+                        symbol = MiuixIcons.Symbol.Add,
                         contentDescription = stringResource(R.string.config_add_desc),
                         modifier = Modifier.size(28.dp),
+                        // 实心主色按钮上的加号用字重上限（700），比 Demibold(500) 更压得住底
+                        weight = SymbolWeights.Max,
                         tint = MiuixTheme.colorScheme.onPrimary,
                     )
                 }

@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -34,15 +36,57 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * 用法示例：
  * ```
- * ContainedIcon(icon = MiuixIcons.Glass.DecorationMaintenance, containerColor = Color(0xFF7667F8))
+ * ContainedIcon(symbol = MiuixIcons.Symbol.DecorationMaintenance, containerColor = Color(0xFF7667F8))
  * ```
  *
- * @param icon 图标（ImageVector）
+ * @param symbol 图标（miuix 可变字重符号，rc03 起替代旧的 ImageVector 图标集）
  * @param modifier 外部修饰符（尺寸/间距等由调用方覆盖时用）
+ * @param weight 字重（150f..700f），默认取符号自带默认值
  * @param containerColor 底色；为 null 表示跟随主题 primary（Monet 下该参数不生效）
  * @param contentDescription 无障碍描述；装饰性图标传 null
  * @param containerSize 底块边长，默认 32dp
  * @param iconSize 图标绘制尺寸，默认 26dp（不同图标源的视觉大小不一致，可按需微调）
+ * @param cornerRadius 底块圆角半径，默认 8dp
+ */
+@Composable
+fun ContainedIcon(
+    symbol: VariableSymbol,
+    modifier: Modifier = Modifier,
+    weight: Float = symbol.defaultWeight,
+    containerColor: Color? = null,
+    contentDescription: String? = null,
+    containerSize: Dp = 32.dp,
+    iconSize: Dp = 26.dp,
+    cornerRadius: Dp = 8.dp
+) {
+    // 颜色解析与「圆角底 + 居中图标」的布局都在重载里，这里只负责把符号转成 painter
+    ContainedIconImpl(
+        modifier = modifier,
+        containerColor = containerColor,
+        containerSize = containerSize,
+        cornerRadius = cornerRadius,
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(symbol = symbol, weight = weight),
+            contentDescription = contentDescription,
+            tint = it,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+/**
+ * 有底图标的 ImageVector 版本（保留给里程碑/文档等已是 `ImageVector` 的场景）。
+ *
+ * 新代码优先用 [ContainedIcon] 的 `VariableSymbol` 重载：符号 painter 不需要构建
+ * ImageVector，且能按字重调节粗细。
+ *
+ * @param icon 图标（ImageVector）
+ * @param modifier 外部修饰符
+ * @param containerColor 底色；为 null 表示跟随主题 primary
+ * @param contentDescription 无障碍描述
+ * @param containerSize 底块边长，默认 32dp
+ * @param iconSize 图标绘制尺寸，默认 26dp
  * @param cornerRadius 底块圆角半径，默认 8dp
  */
 @Composable
@@ -54,6 +98,38 @@ fun ContainedIcon(
     containerSize: Dp = 32.dp,
     iconSize: Dp = 26.dp,
     cornerRadius: Dp = 8.dp
+) {
+    ContainedIconImpl(
+        modifier = modifier,
+        containerColor = containerColor,
+        containerSize = containerSize,
+        cornerRadius = cornerRadius,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = it,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+/**
+ * 有底图标的公共实现：解析前景/背景色，画出「超椭圆底 + 居中内容」。
+ *
+ * @param modifier 外部修饰符
+ * @param containerColor 调用方给的底色（可为 null）
+ * @param containerSize 底块边长
+ * @param cornerRadius 底块圆角半径
+ * @param content 居中内容；入参是该场景下应该用的前景色
+ */
+@Composable
+private fun ContainedIconImpl(
+    modifier: Modifier,
+    containerColor: Color?,
+    containerSize: Dp,
+    cornerRadius: Dp,
+    content: @Composable (foreground: Color) -> Unit,
 ) {
     val colorScheme = MiuixTheme.colorScheme
     // Monet 状态：动态取色开启时无条件忽略调用方传入的自定义色，统一压到主题色
@@ -78,11 +154,6 @@ fun ContainedIcon(
             .background(background),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = foreground,
-            modifier = Modifier.size(iconSize)
-        )
+        content(foreground)
     }
 }

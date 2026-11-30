@@ -19,11 +19,11 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.glass.AiScan
-import top.yukonga.miuix.kmp.icon.glass.DecorationMaintenance
-import top.yukonga.miuix.kmp.icon.glass.HighlighterPen
-import top.yukonga.miuix.kmp.icon.glass.MotionPhoto
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.AiScan
+import top.yukonga.miuix.kmp.icon.symbol.DecorationMaintenance
+import top.yukonga.miuix.kmp.icon.symbol.HighlighterPen
+import top.yukonga.miuix.kmp.icon.symbol.MotionPhoto
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 // 配色模式下拉的选项(资源 id;stringResource 无法在文件级常量与 remember 内调用,使用处在 Composable 上下文解析)
@@ -63,7 +63,7 @@ fun AppearanceCategoryCard(
 
     ExpandableSettingsCard(
         title = stringResource(R.string.settings_cat_appearance),
-        icon = MiuixIcons.Glass.DecorationMaintenance,
+        icon = MiuixIcons.Symbol.DecorationMaintenance,
         // 外观分类品牌色：紫色；Monet 动态取色下会被自动压平为主题 primary
         containerColor = Color(0xFF7667F8),
         expanded = viewModel.expandedCategory == SettingsViewModel.SettingsCategory.APPEARANCE,
@@ -80,7 +80,7 @@ fun AppearanceCategoryCard(
                     ThemeRepository.saveDayNightMode(context, mode)
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Theme) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Theme) }
         )
 
         SwitchPreference(
@@ -91,7 +91,7 @@ fun AppearanceCategoryCard(
                     ThemeRepository.saveIsDynamicColorMode(context, enabled)
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.HighlighterPen) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.HighlighterPen) }
         )
 
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -104,7 +104,7 @@ fun AppearanceCategoryCard(
                     ThemeRepository.saveEnableBlur(context, enabled)
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.MotionPhoto) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.MotionPhoto) }
         )
 
         // 应用风格切换（由原「渐进模糊」开关升级而来，复用同一开关与设置项）：
@@ -119,7 +119,7 @@ fun AppearanceCategoryCard(
                     ThemeRepository.saveProgressiveBlur(context, enabled)
                 }
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Glass.AiScan) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.AiScan) }
         )
 
         // 这两个开关仅在指定颜色时可用，暂不提供指定颜色功能，故禁用

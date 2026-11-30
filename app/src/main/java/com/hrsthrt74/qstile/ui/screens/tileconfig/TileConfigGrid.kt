@@ -65,6 +65,7 @@ import com.hrsthrt74.qstile.data.CustomTileUtils
 import com.hrsthrt74.qstile.data.TileCatalog
 import com.hrsthrt74.qstile.ui.LocalIsWideScreen
 import com.hrsthrt74.qstile.ui.LocalNavPageAction
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.TileGridCell
 import com.hrsthrt74.qstile.ui.components.rememberTileIcon
 import com.hrsthrt74.qstile.ui.contentBottomPadding
@@ -91,9 +92,10 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.AddCircle
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.glass.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.AddCircle
+import top.yukonga.miuix.kmp.icon.symbol.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
@@ -337,7 +339,7 @@ private fun CreativeGridLayer(
                     delay = null
                 )
         ) {
-            Icon(MiuixIcons.AddCircle, contentDescription = stringResource(R.string.config_add_desc))
+            SymbolIcon(MiuixIcons.Symbol.AddCircle, stringResource(R.string.config_add_desc), weight = SymbolWeights.Normal)
             Text(stringResource(R.string.config_add_tiles), modifier = Modifier.padding(start = 8.dp))
         }
     }
@@ -645,9 +647,10 @@ private fun CreativeGridLayer(
                         state = infoTooltipState,
                         modifier = Modifier.padding(start = 6.dp)
                     ) {
-                        Icon(
-                            MiuixIcons.Info,
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Info,
                             contentDescription = stringResource(R.string.config_tip_desc),
+                            weight = SymbolWeights.Normal,
                             tint = frameColor,
                             modifier = Modifier
                                 .size(18.dp)
@@ -813,9 +816,10 @@ private fun CreativeGridLayer(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            MiuixIcons.Glass.Demibold.AiWriting,
+                        SymbolIcon(
+                            symbol = MiuixIcons.Symbol.AiWriting,
                             contentDescription = null,
+                            weight = SymbolWeights.Demibold,
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             // 与小字同高，避免图标比文字大一圈显得突兀
                             modifier = Modifier.size(16.dp),

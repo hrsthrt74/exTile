@@ -121,8 +121,8 @@ dependencies {
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.miuix.ui)
-    implementation(libs.miuix.icons)
-    implementation(libs.miuix.glass.icons)
+    // 0.9.5-rc03：旧的 miuix-icons / miuix-glass-icons 已被 miuix-icons-symbol 取代
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.glass)

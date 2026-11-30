@@ -31,9 +31,9 @@ import com.microsoft.clarity.modifiers.clarityUnmask
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Community
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.File
+import top.yukonga.miuix.kmp.icon.symbol.Community
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -154,7 +154,7 @@ fun AboutCategoryCard(
                         )
                     }
                 },
-                startAction = { PreferenceLeadingIcon(MiuixIcons.Community) }
+                startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Community) }
             )
         }
 
@@ -162,7 +162,7 @@ fun AboutCategoryCard(
         ArrowPreference(
             title = stringResource(R.string.settings_donate_title),
             onClick = { donateSheetState.show() },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.Favorites) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Favorites) }
         )
 
         // 文档：隐私政策 / 用户协议 / 开源许可 统一入口，进入 Docs 页用 Tab 切换。
@@ -173,7 +173,7 @@ fun AboutCategoryCard(
             onClick = {
                 context.startActivity(Intent(context, DocsActivity::class.java))
             },
-            startAction = { PreferenceLeadingIcon(MiuixIcons.File) }
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.File) }
         )
 
         // 「其他」分组（匿名统计 / 重新运行引导）已迁到「高级」分类。

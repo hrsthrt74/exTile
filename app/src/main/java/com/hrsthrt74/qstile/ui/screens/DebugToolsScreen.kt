@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +74,9 @@ import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppCard
 import com.hrsthrt74.qstile.ui.components.AppTextField
+import com.hrsthrt74.qstile.ui.components.ForwardArrowIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.TileGridCell
 import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
@@ -88,7 +89,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -99,12 +99,11 @@ import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Undo
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
-import top.yukonga.miuix.kmp.icon.glass.Refresh as GlassRefresh
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Undo
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -210,8 +209,8 @@ fun DebugToolsScreen() {
                 } else {
                     remember { mutableFloatStateOf(0f) }
                 }
-                Icon(
-                    MiuixIcons.Undo,
+                SymbolIcon(
+                    symbol = MiuixIcons.Symbol.Undo,
                     contentDescription = stringResource(R.string.debug_demo_icon_desc, size.value.toInt()),
                     modifier = Modifier
                         .size(size)
@@ -255,15 +254,21 @@ fun DebugToolsScreen() {
                     // 返回按钮跟随顶栏形态切换图标，照搬官方 demo 的 BackNavigationIcon
                     TopBarIconButton(onClick = { (context as? DebugToolsActivity)?.finish() }) {
                         if (LocalAppTopBarGlass.current) {
-                            Icon(
-                                imageVector = MiuixIcons.Glass.ChevronBackward,
+                            // 玻璃态：细线 chevron（与官方 demo 的导航返回按钮同一字形）
+                            SymbolIcon(
+                                symbol = MiuixIcons.Symbol.ChevronBackward,
                                 contentDescription = stringResource(R.string.common_back),
-                                modifier = Modifier.padding(2.dp),
+                                weight = SymbolWeights.Normal,
+                                // 图标按钮统一 28dp（符号字形只占 em-box 的 ~60%，24dp 会显小一号）
+                                modifier = Modifier.size(SymbolIconButtonSize),
                             )
                         } else {
-                            Icon(
-                                imageVector = MiuixIcons.Back,
+                            // 经典态：实心箭头
+                            SymbolIcon(
+                                symbol = MiuixIcons.Symbol.Back,
                                 contentDescription = stringResource(R.string.common_back),
+                                weight = SymbolWeights.Demibold,
+                                modifier = Modifier.size(SymbolIconButtonSize),
                             )
                         }
                     }
@@ -271,13 +276,13 @@ fun DebugToolsScreen() {
                 actions = {
                     // 刷新入口：右上角刷新图标按钮，点击重新加载调试信息
                     TopBarIconButton(onClick = { refreshDebugInfo() }) {
-                        Icon(
-                            imageVector = if (LocalAppTopBarGlass.current) {
-                                MiuixIcons.Glass.GlassRefresh
-                            } else {
-                                MiuixIcons.Refresh
-                            },
+                        // 刷新：玻璃态用细字重，经典态用粗字重（原先是玻璃/实心两套图标）
+                        SymbolIcon(
+                            symbol = MiuixIcons.Symbol.Refresh,
                             contentDescription = stringResource(R.string.debug_refresh_desc),
+                            weight = if (LocalAppTopBarGlass.current) SymbolWeights.Normal
+                                     else SymbolWeights.Demibold,
+                            modifier = Modifier.size(SymbolIconButtonSize),
                         )
                     }
                 }
@@ -1071,14 +1076,8 @@ private fun DebugActionRow(title: String, highlight: Boolean = false, onClick: (
             endActions = {
                 // 右箭头：尺寸 / 颜色照搬 miuix ArrowPreference 的箭头实现，
                 // 保证与设置页入口行的视觉完全一致
-                Image(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .size(width = 10.dp, height = 16.dp)
-                )
+                // 行尾箭头统一走 ForwardArrowIcon（内部照抄官方 ArrowPreference 的尺寸写法）
+                ForwardArrowIcon(modifier = Modifier.align(Alignment.CenterVertically))
             },
             onClick = onClick
         )

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,15 +22,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.components.ContainedIcon
+import com.hrsthrt74.qstile.ui.components.ForwardArrowIcon
 import com.hrsthrt74.qstile.ui.components.GITHUB_ISSUES_URL
 import com.hrsthrt74.qstile.ui.components.QQ_GROUP_NUMBER
 import com.hrsthrt74.qstile.ui.components.QQ_GROUP_URL
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.glass.FeedbackFill
+import top.yukonga.miuix.kmp.icon.symbol.Feedback1
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -97,7 +95,7 @@ internal fun FeedbackCard() {
             // 反馈渠道提示图标（对话/社区语义，与设置页交流群条目一致）
             // 底色用中性灰（与「关于」分类同一档灰），Monet 下由组件压平为主题 primary
             ContainedIcon(
-                icon = MiuixIcons.Glass.FeedbackFill,
+                symbol = MiuixIcons.Symbol.Feedback1,
                 containerColor = Color(0xFF8C9DAF)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -122,13 +120,8 @@ internal fun FeedbackCard() {
             // 右侧箭头：卡片外观上看不出可点，靠这个箭头表达「点开有内容」（照抄 DonateCard）
             // 尺寸与设置页可折叠卡片、DonateCard 的箭头一致（10x16dp）。
             // 放在内容列之外，由 Row 的 CenterVertically 竖直居中——正文换行变高时箭头始终停在整卡中线上
-            Icon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
-                // 纯装饰元素，语义已由整卡点击和标题表达，不重复播报
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                modifier = Modifier.size(width = 10.dp, height = 16.dp)
-            )
+            // 纯装饰元素，语义已由整卡点击和标题表达，不重复播报
+            ForwardArrowIcon()
         }
     }
 }
