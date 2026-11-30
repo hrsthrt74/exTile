@@ -59,8 +59,15 @@ private val TileIconSize = 36.dp
 /** 图标与下方文字的间距。 */
 private val TileIconTextSpacing = 8.dp
 
-/** 圆形底描边宽度：1dp 细线足够勾出边界，再粗会像选中态。 */
-private val TileCircleBorderWidth = 1.dp
+/**
+ * 圆形底描边宽度：0.75dp。
+ *
+ * 只求「隐约勾出边界」，不需要清晰可见的一根线：1dp 在 3x 屏上是 3px，浮层里成排的
+ * 磁贴格子看起来会偏重（像每个圆底都套了个小圆环）；0.75dp 落到 2px 左右，经抗锯齿后
+ * 只在圆底与弹层底的色差处留一层极淡的轮廓，观感更轻。再细到 0.5dp 会出现灰阶抖动、发虚，
+ * 所以停在这一档。
+ */
+private val TileCircleBorderWidth = 0.75.dp
 
 /** 格子左右/上下留白：同时充当网格内的间距，保证 4 列排布不贴边。 */
 private val TileCellHorizontalPadding = 4.dp
@@ -142,7 +149,7 @@ fun TileGridCell(
     } else {
         MiuixTheme.colorScheme.surfaceVariant
     }
-    // 描边只在浮层内加：弹层底与圆底只差一档灰，用 1dp 细线把边界勾出来；
+    // 描边只在浮层内加：弹层底与圆底只差一档灰，用一根很细的线（见 TileCircleBorderWidth）把边界勾出来；
     // 页面内圆底与页面底本身有层次，不再描边，否则每个格子都像一张小卡片。
     // 颜色取 onSurface 的 10%（afdian 卡片/胶囊描边同款手法：暗色自动提亮、亮色自动压暗），
     // 不写死 outline——深色下 outline #404040 与圆底 #434343 几乎同值，等于没描。
