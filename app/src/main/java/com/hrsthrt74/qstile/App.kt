@@ -4,6 +4,13 @@ package com.hrsthrt74.qstile
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -197,32 +204,72 @@ fun MainApp(
     // 放行 SplashScreen，启动画面无缝过渡到界面，不再闪纯色窗口背景帧
     appReady.value = true
 
-    // ===== OOBE 未完成：渲染引导页（壳层不渲染底部导航栏） =====
-    // 完成后 saveOobeCompleted(true)，数据流变化触发重组自动切回下方主页 UI
-    if (!oobeDone) {
-        MiuixScaffold {
-            OobeScreen(
-                onRequestShizukuPermission = onRequestShizukuPermission,
-                onCompleted = {
-                    scope.launch {
-                        // 先把「已看过本轮新特性导览」写掉，再写 OOBE 完成标志。
-                        // 顺序不能反：主界面在 oobeDone=true 时会判断导览是否需要弹出，
-                        // 若先写完成标志，主界面可能先读到「没有已读记录」而把导览弹给新用户。
-                        // 两次 edit 在 DataStore 中按调用顺序串行提交，因此先后关系可靠。
-                        ConfigRepository.saveWhatsNewSeenTour(context, WhatsNewContent.TOUR_ID)
-                        ConfigRepository.saveOobeCompleted(context, true)
-                        // 如果用户同意了隐私政策，初始化 Clarity
-                        // 注意：这里在 OOBE 完成后才初始化，而非用户选择开关时
-                        // 确保用户有机会完成整个引导流程后再开始数据收集
-                        val application = context.applicationContext as? ExTileApplication
-                        application?.initClarityIfNeeded()
+    // ===== 引导页 / 主界面：用 AnimatedContent 做交接动画 =====
+    // 两个分支必须放在同一个内容 lambda 里才谈得上动画，所以把原来
+    // `if (!oobeDone) { ...; return }` 的提前返回结构改成了目标状态驱动：
+    // - 引导页：淡出 + 轻微放大离场；
+    // - 主界面：延迟 100ms 再淡入 + 从 0.96 放大到 1（给退场让出一点时间，避免两边糊在一起）。
+    AnimatedContent(
+        targetState = oobeDone,
+        transitionSpec = {
+            (
+                fadeIn(animationSpec = tween(durationMillis = 320, delayMillis = 100)) +
+                    scaleIn(
+                        initialScale = 0.96f,
+                        animationSpec = tween(durationMillis = 320, delayMillis = 100),
+                    )
+                ) togetherWith
+                (
+                    fadeOut(animationSpec = tween(durationMillis = 220)) +
+                        scaleOut(
+                            targetScale = 1.04f,
+                            animationSpec = tween(durationMillis = 220),
+                        )
+                    )
+        },
+        label = "oobeGate",
+    ) { done ->
+        if (!done) {
+            MiuixScaffold {
+                OobeScreen(
+                    onRequestShizukuPermission = onRequestShizukuPermission,
+                    onCompleted = {
+                        scope.launch {
+                            // 先把「已看过本轮新特性导览」写掉，再写 OOBE 完成标志。
+                            // 顺序不能反：主界面在 oobeDone=true 时会判断导览是否需要弹出，
+                            // 若先写完成标志，主界面可能先读到「没有已读记录」而把导览弹给新用户。
+                            // 两次 edit 在 DataStore 中按调用顺序串行提交，因此先后关系可靠。
+                            ConfigRepository.saveWhatsNewSeenTour(context, WhatsNewContent.TOUR_ID)
+                            ConfigRepository.saveOobeCompleted(context, true)
+                            // 如果用户同意了隐私政策，初始化 Clarity
+                            // 注意：这里在 OOBE 完成后才初始化，而非用户选择开关时
+                            // 确保用户有机会完成整个引导流程后再开始数据收集
+                            val application = context.applicationContext as? ExTileApplication
+                            application?.initClarityIfNeeded()
+                        }
                     }
-                }
-            )
+                )
+            }
+        } else {
+            MainContent(onRequestShizukuPermission = onRequestShizukuPermission)
         }
-        return
     }
+}
 
+/**
+ * OOBE 完成后渲染的主界面壳层。
+ *
+ * 之所以从 [MainApp] 里抽出来：切页动画要求「引导页 / 主界面」两个分支位于同一个
+ * [AnimatedContent] 的内容 lambda 内，而原先 `if (!oobeDone) { ...; return }` 的
+ * 提前返回结构做不到这一点。
+ *
+ * 内容与抽离前完全一致：root Scaffold（承载提升到顶层的玻璃弹窗/Sheet）+
+ * 窄屏底部导航 / 宽屏侧边导航双布局 + 各处浮层宿主。
+ *
+ * @param onRequestShizukuPermission Shizuku 权限请求入口（继续下传给主页）
+ */
+@Composable
+private fun MainContent(onRequestShizukuPermission: ((Boolean) -> Unit) -> Unit) {
     // ===== OOBE 已完成 =====
     // Pager 状态管理：在分支之前统一创建，窄屏/宽屏两个布局共享同一份状态，
     // 切换窗口方向（重组切换布局）时选中页不丢失

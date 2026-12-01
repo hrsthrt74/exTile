@@ -4,31 +4,43 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,12 +53,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -64,7 +80,9 @@ import com.hrsthrt74.qstile.data.DeviceProfile
 import com.hrsthrt74.qstile.data.TileCatalog
 import com.hrsthrt74.qstile.shizuku.ShizukuHelper
 import com.hrsthrt74.qstile.tile.TileAddHelper
+import com.hrsthrt74.qstile.ui.AppTopBar
 import com.hrsthrt74.qstile.ui.MaxContentWidth
+import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.components.AppDialog
 import com.hrsthrt74.qstile.ui.components.FeatureCard
 import com.hrsthrt74.qstile.ui.components.PermissionStatusCard
@@ -72,6 +90,8 @@ import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
 import com.hrsthrt74.qstile.ui.components.rememberPermissionState
+import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
+import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -81,11 +101,13 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Backup
@@ -103,6 +125,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * OOBE（首次使用引导）页面。
+ *
+ * 版式走标准 Scaffold 三段式（与其它页面一致）：[AppTopBar] 小顶栏（标题不在顶栏显示，
+ * 只放返回/跳过图标，带毛玻璃）→ [HorizontalPager] 内容区（挂 backdrop 录制层）→
+ * 底部主按钮栏（bottomBar 槽，textureBlur 毛玻璃）。
+ *
+ * 注意内容区**不**用 paddingValues 做容器内边距：内容要能从顶栏/底栏下方穿过去，
+ * 栏体的毛玻璃才有东西可采样；「别被栏挡住」改由各 Step 滚动内容的上下 Spacer 占位。
  *
  * 五步用 [HorizontalPager] 右到左滑动翻页（0→1→2→3→4）；系统返回键在非首页时
  * 回到上一页，首页退出应用（页面级 BackHandler，非弹窗场景 miuix 不提供）。
@@ -131,8 +160,37 @@ fun OobeScreen(
     // 触觉反馈：底部按钮按下时提供震动反馈，与主页交互手感一致
     val haptic = LocalHapticFeedback.current
 
+    // 主题设置：由 ExTileTheme 通过 LocalThemeSettings 同步提供。
+    // enableBlur 控制模糊总开关，progressiveBlur 决定顶栏形态（玻璃渐进模糊 / 原版普通模糊）
+    val themeSettings = LocalThemeSettings.current
+
+    // 顶底栏模糊：与主页 / 设置页同一套机制 —— 内容区挂 layerBackdrop 录制画面，
+    // 栏体用 textureBlur（或 GlassTopAppBar）采样该图层做毛玻璃。
+    // 模糊关闭或 RuntimeShader 不支持时返回 null，栏体退回不透明纯色（见下方各栏的降级分支）
+    val backdrop = rememberBlurBackdrop(enabled = themeSettings.enableBlur)
+
+    // 顶栏滚动行为：OOBE 用小标题形态（不折叠），但**必须**与被滚动内容联动——
+    // 顶栏玻璃带的浮现值取自 TopAppBarState.contentOffset（即滚动量），不联动就永远是 0。
+    val topAppBarState = rememberTopAppBarState()
+    val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
+
     // 五步 Pager 状态：0=欢迎 1=数据与隐私 2=权限 3=首次配置 4=完成
     val pagerState = rememberPagerState(initialPage = 0) { 5 }
+
+    // 每页各一份独立的滚动状态。不放在各 Step 内部用 rememberScrollState()：
+    // HorizontalPager（beyondViewportPageCount=5）会把 5 页全部保留在组合里，
+    // 页面内部的状态不会随翻页销毁，翻回来还会停在之前滚到的位置。
+    val pageScrollStates = remember { List(5) { ScrollState(0) } }
+
+    // 翻页即重置滚动进度：
+    // 1) 各页内容回到顶部（顺带保证再次进入某页时是"从头看"的体验）；
+    // 2) 顶栏玻璃带的浮现值来自 scrollBehavior.state.contentOffset，不同步归零的话，
+    //    翻到下一页时顶栏会残留上一页滚出来的磨砂带。
+    LaunchedEffect(pagerState.currentPage) {
+        pageScrollStates.forEach { it.scrollTo(0) }
+        topAppBarState.contentOffset = 0f
+        topAppBarState.overscrollOffset = 0f
+    }
 
     // 翻页动画：统一使用较缓的 tween，避免默认动画过快，让引导页切换更从容。
     // 各翻页入口（按钮 / 返回键 / 对话框确认）共用此 spec，保持手感一致。
@@ -210,11 +268,9 @@ fun OobeScreen(
     // 两个判定以 isAosp 互补，天然互斥，不会同时命中。
     val isThirdPartyRom = profile.isThirdPartyRom
 
-    // 导航栏 inset：OOBE 页最外层有统一 TopAppBar（自带状态栏安全区），
-    // 但各页底部按钮仍需手动处理底部导航栏安全区
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    // 各 Step 内容区底部间距：统一变量控制，便于后续全局调整
+    // 各 Step 内容区底部间距：统一变量控制，便于后续全局调整。
+    // 注意：底部按钮已移入 Scaffold 的 bottomBar 槽，内容区高度由 Scaffold 下发的
+    // paddingValues.bottom 自动扣掉按钮栏高度，因此这里只需保留纯粹的视觉留白。
     val stepContentBottomSpacing = 48.dp
 
     /** 执行系统导入（P2 主按钮） */
@@ -262,25 +318,38 @@ fun OobeScreen(
 
     // ==================== 局部 UI 函数（闭包捕获，不显式传参） ====================
 
-    /** P0 欢迎页：app 图标 + 特性列表，「跳过」图标由外层统一 TopAppBar 的 actions 提供 */
+    /**
+     * P0 欢迎页：app 图标 + 特性列表，「跳过」图标由外层统一顶栏的 actions 提供。
+     *
+     * @param contentPadding Scaffold 下发的边距（top=顶栏高度、bottom=底部按钮栏高度）：
+     *   只在滚动内容里当上下占位用，让首屏内容不被栏挡住，同时内容仍能从栏下穿过
+     */
     @Composable
-    fun WelcomeStep() {
-            // 内容区：垂直水平居中
+    fun WelcomeStep(contentPadding: PaddingValues, scrollState: ScrollState) {
+        // 用 BoxWithConstraints 拿到内容区的实际高度，再用 heightIn(min = maxHeight) 把内容撑满：
+        // 给带 verticalScroll 的 Column 直接加 fillMaxSize 是无效的 —— 滚动容器传给子级的
+        // 最大高度是「无限」，fillMaxSize 会被忽略，Arrangement.SpaceBetween 随之退化成简单堆叠，
+        // 于是图标不靠上、特性卡不靠下（都挤在顶部）。撑满之后余量才有地方可分配。
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp),
+                    .fillMaxWidth()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(scrollState)
+                    // 内容不足一屏时撑满可用高度；超出一屏时按内容高度自然滚动
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                // 刻意只有两个子级（图标组 / 特性卡组）：全部余量落在两者之间，
+                // 表现为「图标贴顶、卡片贴底、中间留白随屏幕高度自动伸缩」
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // APP 图标
+                // APP 图标 + 标题：顶部避开顶栏后再留 36dp 视觉呼吸
                 Column(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 36.dp)
-                    ) {
+                    modifier = Modifier.padding(top = contentPadding.calculateTopPadding() + 36.dp)
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_settings_extile),
                         contentDescription = null,
@@ -293,9 +362,11 @@ fun OobeScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                 }
-                // 特性列表卡片
+                // 特性列表卡片：底部避开按钮栏后再留 8dp，保证最后一张卡不贴边
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = contentPadding.calculateBottomPadding() + 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FeatureCard(
@@ -332,19 +403,23 @@ fun OobeScreen(
                     }
                 }
             }
+        }
     }
 
-    /** P1 数据与隐私页：MS Clarity 匿名统计同意开关 */
+    /** P1 数据与隐私页：MS Clarity 匿名统计同意开关（[contentPadding] 同 [WelcomeStep]） */
     @Composable
-    fun PrivacyStep() {
+    fun PrivacyStep(contentPadding: PaddingValues, scrollState: ScrollState) {
         // 内容区
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // 顶部栏占位
+            Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
              Card(
                  modifier = Modifier.fillMaxWidth(),
              ) {
@@ -372,14 +447,36 @@ fun OobeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 法律文档使用 App 内置的离线副本，用户无需联网即可阅读。
+            //
+            // 整行可点：点复选框、点文案、或点这一行两侧的空白，都算一次勾选/取消。
+            // （24dp 的复选框本体太小，整行命中更符合手指操作习惯）
+            // 三个细节：
+            // 1) 用 toggleable 而不是 clickable —— 读屏会把整行播报成「复选框」，
+            //    点击也带标准的选中/取消语义；
+            // 2) Checkbox 自身 onClick 传 null，否则内外两层各自处理点击，语义重复
+            //    （无障碍会念两遍），还有双触发的风险；
+            // 3) 行内的「隐私政策 / 用户协议」仍是 Text 内部的 LinkAnnotation 处理，
+            //    它们比父级更靠内，命中时先被链接消费，不会误触发整行勾选。
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = legalDocumentsRead.value,
+                        interactionSource = remember { MutableInteractionSource() },
+                        // 去掉水波纹：整行宽度的涟漪太吵，勾选状态本身已经是最好的反馈
+                        indication = null,
+                        role = Role.Checkbox,
+                        onValueChange = { legalDocumentsRead.value = it }
+                    )
+                    // 上下各扩 8dp：命中区从「一行文字」撑到约 40dp，
+                    // 手指更容易按到；这里只是留白变宽，不加任何背景
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
                     state = if (legalDocumentsRead.value) ToggleableState.On else ToggleableState.Off,
-                    onClick = { legalDocumentsRead.value = !legalDocumentsRead.value },
+                    onClick = null,
                     modifier = Modifier.size(24.dp)
                 )
 
@@ -529,12 +626,14 @@ fun OobeScreen(
 
             // 内容区底部间距（与 PermissionStep / SetupStep 保持一致）
             Spacer(modifier = Modifier.height(stepContentBottomSpacing))
+            // 底部按钮栏占位
+            Spacer(modifier = Modifier.height(contentPadding.calculateBottomPadding()))
         }
     }
 
     /** P1 权限页：授权引导（底部按钮由外层统一提供，已授权显示「下一步」，未授权显示「跳过」） */
     @Composable
-    fun PermissionStep() {
+    fun PermissionStep(contentPadding: PaddingValues, scrollState: ScrollState) {
         // Toast 文案在 Composable 上下文预解析,避免回调内 context.getString 触发「非配置感知」lint 错误
         val noShizukuToast = stringResource(R.string.home_no_shizuku_toast)
         Column(modifier = Modifier.fillMaxSize()) {
@@ -543,10 +642,13 @@ fun OobeScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 顶部栏占位
+                Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
                 // 插图
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -613,13 +715,15 @@ fun OobeScreen(
 
                 // 内容区底部间距（与 PrivacyStep / SetupStep 保持一致）
                 Spacer(modifier = Modifier.height(stepContentBottomSpacing))
+                // 底部按钮栏占位
+                Spacer(modifier = Modifier.height(contentPadding.calculateBottomPadding()))
             }
         }
     }
 
     /** P2 首次配置页：引导摆放磁贴 + 从系统导入并预览（底部按钮由外层统一提供） */
     @Composable
-    fun SetupStep() {
+    fun SetupStep(contentPadding: PaddingValues, scrollState: ScrollState) {
         val successResult = importResult as? ConfigRepository.SystemImportResult.Success
         // 磁贴显示名在 Composable 作用域用 stringResource 获取，
         // 避免在 onClick（普通 lambda）里查资源触发 lint 警告
@@ -630,10 +734,13 @@ fun OobeScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 顶部栏占位
+                Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
                 // 插图
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -715,42 +822,61 @@ fun OobeScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 一键引导在系统里添加 exTile 磁贴（SDK 33+ 系统弹窗）
-                // 已确认添加过（回调返回 TILE_ADDED/ALREADY_ADDED）则按钮置灰禁用
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        requestAddTile(tileLabel)
-                    },
-                    enabled = !tileAddRequested,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.oobe_add_tile_button))
+                // 一键引导在系统里添加 exTile 磁贴（SDK 33+ 系统弹窗）。
+                // 已确认添加过（回调返回 TILE_ADDED/ALREADY_ADDED）则按钮置灰禁用。
+                //
+                // 导入成功、进入「预览 + 确认保存」状态后这个按钮就没意义了（磁贴已经在系统里，
+                // 底部主按钮也已切成「确认保存」），所以让它整体退场。
+                // 用 AnimatedContent 而不是给预览卡留超大下边距把它挤出屏幕：
+                // - 不传 transitionSpec / sizeTransform，直接吃默认的淡入淡出 + 尺寸过渡；
+                // - 退场时整段（12dp 间距 + 按钮）一起收起，不会留下一条空洞。
+                AnimatedContent(
+                    targetState = showPreview,
+                    label = "oobeAddTileButton",
+                ) { previewVisible ->
+                    if (!previewVisible) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    requestAddTile(tileLabel)
+                                },
+                                enabled = !tileAddRequested,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.oobe_add_tile_button))
+                            }
+                        }
+                    }
                 }
 
                 // 内容区底部间距（与 PrivacyStep / PermissionStep 保持一致）
                 Spacer(modifier = Modifier.height(stepContentBottomSpacing))
+                // 底部按钮栏占位
+                Spacer(modifier = Modifier.height(contentPadding.calculateBottomPadding()))
             }
         }
     }
 
     /** P3 配置完成页：对勾 + 文案（点击「开始使用」完成 OOBE） */
     @Composable
-    fun DoneStep() {
+    fun DoneStep(contentPadding: PaddingValues, scrollState: ScrollState) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 内容区：垂直水平居中
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // 顶部栏占位
+                Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
                 SymbolIcon(
                     symbol = MiuixIcons.Symbol.Ok,
                     contentDescription = null,
@@ -772,77 +898,213 @@ fun OobeScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(128.dp))
+                // 底部按钮栏占位
+                Spacer(modifier = Modifier.height(contentPadding.calculateBottomPadding()))
             }
         }
     }
 
-    // ==================== 最外层结构：统一 TopAppBar + 页面切换区 ====================
-    Column(modifier = Modifier.fillMaxSize()) {
-        // 统一 TopAppBar：仅承载交互元素，标题文字已移入各页面内容区
-        // - P0-P3：actions 显示「跳过」Close 图标（点击弹二次确认，确认按钮带 3 秒倒计时）
-        // - P1-P3：返回按钮（回上一页）
-        // - P4 完成页：全空（避免遮挡大对勾与文案）
-        // 用 TopAppBar(expandable=false) 代替 SmallTopAppBar，与全局 TopAppBar 用法保持一致。
-        //（历史背景：miuix 0.9.5-beta01 的 SmallTopAppBarLayout 只 measure actionIcons 却从不 place，
-        //  会让「跳过」按钮（actions 槽）不可见；0.9.5-beta02 已修复，本项目仍统一走 TopAppBar。）
-        TopAppBar(
-            title = "",
-            expandable = false,
-            navigationIcon = {
-                when (pagerState.currentPage) {
-                    1 -> IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(0, animationSpec = pageChangeSpec) } }) {
-                        SymbolIcon(
-                            MiuixIcons.Symbol.Back,
-                            contentDescription = stringResource(R.string.common_back),
-                            modifier = Modifier.size(SymbolIconButtonSize),
-                        )
+    // 底栏渐变遮罩：上透下不透（都用 surface 色，只改 alpha）。
+    // 用 colorStops 让 65% 处就接近不透明，而不是一路线性到 100% ——
+    // 否则按钮上沿正好落在半透明段，背后滚动的卡片会从按钮边缘「透出来」显得脏。
+    val barScrimBrush = Brush.verticalGradient(
+        0.0f to MiuixTheme.colorScheme.surface.copy(alpha = 0f),
+        0.65f to MiuixTheme.colorScheme.surface.copy(alpha = 0.92f),
+        1.0f to MiuixTheme.colorScheme.surface,
+    )
+
+    // ==================== 最外层结构：Scaffold（小顶栏 + 内容 Pager + 底部按钮栏） ====================
+    // 与 HomeScreen / SettingsScreen / DebugToolsScreen 统一走标准 Scaffold 写法：
+    // 顶栏放 topBar 槽、底部主按钮放 bottomBar 槽、内容区拿 paddingValues 自行避让。
+    // 好处：内容区高度由 Scaffold 自动扣掉顶栏/底栏高度，滚动内容不会被底部按钮压住，
+    // 且 start/end 边距自带横屏挖孔避让（旧的手写 Column + weight 方案做不到）。
+    Scaffold(
+        topBar = {
+            // 统一自适应顶栏（与主页/设置页同款）：渐进模糊开→GlassTopAppBar，关→原版顶栏普通模糊。
+            // 用 useLargeTitle=false 收成「小顶栏」形态——标题本来就在各页内容区，顶栏只放图标。
+            AppTopBar(
+                title = "",
+                largeTitle = "",
+                useLargeTitle = false,
+                scrollBehavior = scrollBehavior,
+                backdrop = backdrop,
+                progressive = themeSettings.progressiveBlur,
+                navigationIcon = {
+                    // 只有 P1-P3 需要返回；P0（首页）与 P4（完成页）不显示。
+                    // 用 TopBarIconButton 跟随顶栏形态：玻璃态→GlassIconButton，原版→IconButton
+                    if (pagerState.currentPage in 1..3) {
+                        TopBarIconButton(
+                            onClick = {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(
+                                        pagerState.currentPage - 1,
+                                        animationSpec = pageChangeSpec
+                                    )
+                                }
+                            }
+                        ) {
+                            SymbolIcon(
+                                MiuixIcons.Symbol.Back,
+                                contentDescription = stringResource(R.string.common_back),
+                                modifier = Modifier.size(SymbolIconButtonSize),
+                            )
+                        }
                     }
-                    2 -> IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(1, animationSpec = pageChangeSpec) } }) {
-                        SymbolIcon(
-                            MiuixIcons.Symbol.Back,
-                            contentDescription = stringResource(R.string.common_back),
-                            modifier = Modifier.size(SymbolIconButtonSize),
-                        )
-                    }
-                    3 -> IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(2, animationSpec = pageChangeSpec) } }) {
-                        SymbolIcon(
-                            MiuixIcons.Symbol.Back,
-                            contentDescription = stringResource(R.string.common_back),
-                            modifier = Modifier.size(SymbolIconButtonSize),
-                        )
+                },
+                actions = {
+                    // 除最后一页（P4 完成页）外，右上角始终显示「跳过」入口（点击弹二次确认）。
+                    // 不支持的设备同样可见：确认弹窗自带 3 秒倒计时冷静期，防止误触强制跳过
+                    if (pagerState.currentPage != 4) {
+                        TopBarIconButton(
+                            onClick = {
+                                skipDialogState.show()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        ) {
+                            SymbolIcon(
+                                MiuixIcons.Symbol.Close1,
+                                contentDescription = stringResource(R.string.oobe_skip),
+                                modifier = Modifier.size(SymbolIconButtonSize),
+                            )
+                        }
                     }
                 }
-            },
-            actions = {
-                // 除最后一页（P4 完成页）外，右上角始终显示「跳过」入口（点击弹二次确认）。
-                // 不支持的设备同样可见：确认弹窗自带 3 秒倒计时冷静期，防止误触强制跳过
-                if (pagerState.currentPage != 4) {
-                    IconButton(
-                        onClick = {
-                            skipDialogState.show()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            )
+        },
+        bottomBar = {
+            // 底部主按钮栏（下一步 / 跳过 / 确认保存 / 开始使用）。
+            // 放进 bottomBar 槽后，Scaffold 会把本栏实测高度计入内容区的 paddingValues.bottom，
+            // 内容区拿这个值做「滚动内容的内边距」（见各 Step 的 contentPadding）。
+            //
+            // 背景：一层「上透下不透」的竖向渐变（surface 从 alpha 0 渐到不透明）——
+            // 滚到按钮下方的内容会自然淡出，越靠近按钮底边越接近纯 surface，
+            // 既保证按钮下方干净、可读，又不会像纯色栏那样切出一条生硬的边界。
+            // 刻意不用毛玻璃：OOBE 是引导流，纯渐变更轻、也不会和顶栏的玻璃带来回抢视觉。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 渐变铺满整条栏（含 inset 与内边距区域），否则底边会露出未被覆盖的缝隙
+                    .background(barScrimBrush)
+                    // 底部导航栏安全区（垂直）+ 横屏挖孔的左右安全区：
+                    // bottomBar 由 Scaffold 贴底摆放、不经过 contentWindowInsets，故需自己 padding
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    // 小屏设备的左右边距
+                    .padding(horizontal = 16.dp)
+                    // 上间距（与内容区分隔）+ 下留白（导航栏安全区已由上面的 inset padding 提供）
+                    .padding(top = 16.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // 宽屏最大宽度：与内容区一致，避免大屏上按钮被拉得过宽
+                Column(modifier = Modifier.widthIn(max = MaxContentWidth - 32.dp)) {
+                    when (pagerState.currentPage) {
+                        // P0 欢迎页：开始使用。
+                        // 不支持的设备（类原生 AOSP + Android 15 及以上）时禁用按钮（保留展示，置灰不可点），
+                        // 阻止用户进入引导后续步骤
+                        0 -> Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                scope.launch { pagerState.animateScrollToPage(1, animationSpec = pageChangeSpec) }
+                            },
+                            enabled = !isUnsupportedDevice,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.oobe_get_started)) }
+
+                        // P1 数据与隐私页：阅读并勾选法律文档后才能进入下一步。
+                        1 -> Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                scope.launch { pagerState.animateScrollToPage(2, animationSpec = pageChangeSpec) }
+                            },
+                            enabled = legalDocumentsRead.value,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.common_next)) }
+
+                        // P2 权限页：已授权→下一步；未授权→跳过（需二次确认）
+                        2 -> if (permState.status == ShizukuHelper.PermissionStatus.GRANTED) {
+                            Button(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    scope.launch { pagerState.animateScrollToPage(3, animationSpec = pageChangeSpec) }
+                                },
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.common_next)) }
+                        } else {
+                            TextButton(
+                                text = stringResource(R.string.oobe_skip),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                onClick = { skipNoPermissionDialogState.show() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
-                    ) {
-                        SymbolIcon(
-                            MiuixIcons.Symbol.Close1,
-                            contentDescription = stringResource(R.string.oobe_skip),
-                            modifier = Modifier.size(SymbolIconButtonSize),
-                        )
+
+                        // P3 配置页：导入成功且有收纳磁贴→确认保存；否则→我已配置完成（触发导入）。
+                        // 只有 hideCount > 0（配置有效）才显示「确认保存」，无收纳时停留在「我已配置完成」。
+                        3 -> {
+                            val successResult = importResult as? ConfigRepository.SystemImportResult.Success
+                            if (successResult != null
+                                && !isImporting
+                                && successResult.hideCount > 0
+                            ) {
+                                Button(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        scope.launch { pagerState.animateScrollToPage(4, animationSpec = pageChangeSpec) }
+                                    },
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(stringResource(R.string.oobe_confirm_save)) }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        runImport()
+                                    },
+                                    enabled = !isImporting,
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(stringResource(R.string.oobe_setup_done)) }
+                            }
+                        }
+
+                        // P4 完成页：开始使用（完成整个 OOBE）
+                        4 -> Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onCompleted()
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.oobe_get_started)) }
                     }
                 }
             }
-        )
-
+        },
+    ) { paddingValues ->
         // 页面切换区：HorizontalPager 右到左翻页动画（0→1→2→3→4），
         // userScrollEnabled=false 禁止用户手势滑动，翻页只由按钮/返回键触发；
-        // beyondViewportPageCount 预加载相邻页面
+        // beyondViewportPageCount=5 预加载全部页面，翻页时内容不会白屏。
+        //
+        // 关键：这里**不**给容器加 paddingValues 的上下边距。内容必须能从顶栏/底栏下方穿过去，
+        // 栏体的毛玻璃才有东西可采样（与主页 AppPager 的做法一致）；
+        // 「内容别被栏挡住」改成各页滚动内容自己的上下内边距（见各 Step 的 contentPadding）。
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = false,
             beyondViewportPageCount = 5,
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                // 内容挂 backdrop 录制层：顶栏/底栏的毛玻璃都从这里采样。
+                // 模糊关闭时为 null，跳过挂载，栏体同时退回不透明纯色
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                // 只避让横屏挖孔的左右系统 inset（竖屏为 0），上下交给内容内边距处理
+                .padding(
+                    start = paddingValues.calculateStartPadding(LocalLayoutDirection.current),
+                    end = paddingValues.calculateEndPadding(LocalLayoutDirection.current),
+                )
         ) { page ->
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(
@@ -852,114 +1114,12 @@ fun OobeScreen(
                         .align(Alignment.Center)
                 ) {
                     when (page) {
-                        0 -> WelcomeStep()
-                        1 -> PrivacyStep()
-                        2 -> PermissionStep()
-                        3 -> SetupStep()
-                        4 -> DoneStep()
+                        0 -> WelcomeStep(paddingValues, pageScrollStates[0])
+                        1 -> PrivacyStep(paddingValues, pageScrollStates[1])
+                        2 -> PermissionStep(paddingValues, pageScrollStates[2])
+                        3 -> SetupStep(paddingValues, pageScrollStates[3])
+                        4 -> DoneStep(paddingValues, pageScrollStates[4])
                     }
-                }
-            }
-        }
-
-        // 底部按钮（下一步等）
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ){
-            Column(
-                modifier = Modifier
-                    // 小屏设备的左右边距
-                    .padding(horizontal = 16.dp)
-                    // 下边距
-                    .padding(bottom = navBarBottom + 24.dp)
-                    // 防止突然被截断
-                    .padding(top = 16.dp)
-                    // 宽屏设计的最大宽度
-                    .widthIn(max = MaxContentWidth - 32.dp)
-            ) {
-                when (pagerState.currentPage) {
-                    // P0 欢迎页：开始使用。
-                    // 不支持的设备（类原生 AOSP + Android 15 及以上）时禁用按钮（保留展示，置灰不可点），
-                    // 阻止用户进入引导后续步骤
-                    0 -> Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            scope.launch { pagerState.animateScrollToPage(1, animationSpec = pageChangeSpec) }
-                        },
-                        enabled = !isUnsupportedDevice,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.oobe_get_started)) }
-
-                    // P1 数据与隐私页：阅读并勾选法律文档后才能进入下一步。
-                    1 -> Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            scope.launch { pagerState.animateScrollToPage(2, animationSpec = pageChangeSpec) }
-                        },
-                        enabled = legalDocumentsRead.value,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.common_next)) }
-
-                    // P2 权限页：已授权→下一步；未授权→跳过（需二次确认）
-                    2 -> if (permState.status == ShizukuHelper.PermissionStatus.GRANTED) {
-                        Button(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                scope.launch { pagerState.animateScrollToPage(3, animationSpec = pageChangeSpec) }
-                            },
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.common_next)) }
-                    } else {
-                        TextButton(
-                            text = stringResource(R.string.oobe_skip),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = { skipNoPermissionDialogState.show() },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    // P3 配置页：导入成功且有收纳磁贴→确认保存；否则→我已配置完成（触发导入）。
-                    // 只有 hideCount > 0（配置有效）才显示「确认保存」，无收纳时停留在「我已配置完成」。
-                    3 -> {
-                        val successResult = importResult as? ConfigRepository.SystemImportResult.Success
-                        if (successResult != null
-                            && !isImporting
-                            && successResult.hideCount > 0
-                        ) {
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    scope.launch { pagerState.animateScrollToPage(4, animationSpec = pageChangeSpec) }
-                                },
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.oobe_confirm_save)) }
-                        } else {
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    runImport()
-                                },
-                                enabled = !isImporting,
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.oobe_setup_done)) }
-                        }
-                    }
-
-                    // P4 完成页：开始使用（完成整个 OOBE）
-                    4 -> Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onCompleted()
-                        },
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.oobe_get_started)) }
                 }
             }
         }
@@ -1216,7 +1376,7 @@ private fun ImportPreviewCard(
         .filter { it !in result.collapsedTiles }
         .filter { it != "edit" }
     Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 64.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         colors = CardDefaults.defaultColors(
             color = MiuixTheme.colorScheme.surfaceContainer
         )
