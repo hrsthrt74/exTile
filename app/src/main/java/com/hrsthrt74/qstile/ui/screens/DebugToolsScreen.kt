@@ -5,15 +5,6 @@ package com.hrsthrt74.qstile.ui.screens
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
-import androidx.core.net.toUri
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,22 +21,18 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -53,9 +40,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import com.hrsthrt74.qstile.DebugToolsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
@@ -89,6 +76,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -102,12 +90,12 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
-import top.yukonga.miuix.kmp.icon.symbol.Undo
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @Composable
 fun DebugToolsScreen() {
@@ -169,56 +157,6 @@ fun DebugToolsScreen() {
 
     // 磁贴图标统一走通用实现（ui/components/TileGridCell.kt 中的 rememberTileIcon），
     // 与编辑页、添加磁贴 Sheet 保持一致的兜底策略
-
-    /**
-     * 模糊浮现动画演示：单个尺寸图标的格子。
-     * 固定占位高度（80dp），无论图标是否可见都保持相同高度，避免退出动画（图标从组合树移除）时卡片高度坍塌。
-     * 注意：RowScope 存在 `AnimatedVisibility` 扩展（供 Modifier.weight 等使用），若在 Row 的 lambda 内
-     * 直接调用会产生隐式 receiver 歧义（编译报错），故提取为无 receiver 的局部函数消除歧义。
-     */
-    @Composable
-    fun DemoIconCell(size: Dp) {
-        Box(
-            modifier = Modifier.size(80.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            // 激活/禁用共用 demoActive，一起播放进入（模糊缩小浮现）/退出（模糊缩小消失）动画，
-            // 与磁贴配置页撤销按钮同款参数（scale 0.5↔1、模糊 0↔6dp、进 200ms / 出 150ms）。
-            AnimatedVisibility(
-                visible = demoActive,
-                enter = fadeIn(animationSpec = tween(durationMillis = 200)) +
-                    scaleIn(initialScale = 0.5f, animationSpec = tween(durationMillis = 200)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 150)) +
-                    scaleOut(targetScale = 0.5f, animationSpec = tween(durationMillis = 150))
-            ) {
-                // 模糊半径随进出过渡：隐藏 6dp、显示 0dp。
-                // 联动「设置-外观-模糊效果」：enableBlur 关闭时恒定 0dp，总是不模糊。
-                val blurRadius by if (LocalThemeSettings.current.enableBlur) {
-                    transition.animateFloat(
-                        transitionSpec = {
-                            if (targetState == EnterExitState.Visible) {
-                                tween(durationMillis = 200)
-                            } else {
-                                tween(durationMillis = 150)
-                            }
-                        },
-                        label = "demoBlur"
-                    ) { state ->
-                        if (state == EnterExitState.Visible) 0f else 6f
-                    }
-                } else {
-                    remember { mutableFloatStateOf(0f) }
-                }
-                SymbolIcon(
-                    symbol = MiuixIcons.Symbol.Undo,
-                    contentDescription = stringResource(R.string.debug_demo_icon_desc, size.value.toInt()),
-                    modifier = Modifier
-                        .size(size)
-                        .blur(blurRadius.dp)
-                )
-            }
-        }
-    }
 
     fun refreshDebugInfo() {
         scope.launch {
@@ -580,112 +518,6 @@ fun DebugToolsScreen() {
                     }
                 }
             }
-
-            // ===== 震动测试 =====
-            item {
-                SmallTitle(text = stringResource(R.string.debug_section_haptic))
-                // 震动反馈实例：通过 LocalHapticFeedback 获取，点击按钮时仅触发对应类型的震动
-                val haptic = LocalHapticFeedback.current
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp, 16.dp)
-                    ) {
-                        // 所有震动类型按每行两个分成一组（两列布局），多余的拼不齐的行单列显示
-                        HapticFeedbackType.values().chunked(2).forEachIndexed { index, rowTypes ->
-                            // 每行之间加一个垂直间距
-                            if (index > 0) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowTypes.forEach { type ->
-                                    Button(
-                                        onClick = {
-                                            // 只触发震动，不做其它操作
-                                            haptic.performHapticFeedback(type)
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            type.toString(),
-                                            style = MiuixTheme.textStyles.footnote2
-                                        )
-                                    }
-                                }
-                                // 当某行只有一个按钮时，用占位符补齐宽度，保持两列对齐
-                                if (rowTypes.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ===== 模糊浮现动画演示 =====
-            item {
-                SmallTitle(text = stringResource(R.string.debug_section_blur_demo))
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // 演示图标尺寸列表（dp）：多尺寸排成一行，方便对比不同大小的模糊浮现效果
-                        val demoIconSizes = remember { listOf(24.dp, 36.dp, 48.dp, 60.dp, 72.dp) }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // 每个图标由 DemoIconCell 渲染（固定占位高度，防止退出动画时卡片高度坍塌）
-                            demoIconSizes.forEach { size ->
-                                DemoIconCell(size)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // 激活 / 禁用两个按钮：控制演示图标显隐，反复切换即可欣赏模糊浮现动画
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    demoActive = true
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(stringResource(R.string.debug_demo_activate))
-                            }
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    demoActive = false
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(stringResource(R.string.debug_demo_deactivate))
-                            }
-                        }
-                    }
-                }
-            }
-
         }
 
             // 右侧滚动条：与列表滚动状态联动，拖动时同步驱动顶栏折叠
