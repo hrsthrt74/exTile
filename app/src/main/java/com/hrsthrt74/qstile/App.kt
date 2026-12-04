@@ -16,7 +16,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -53,13 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -78,12 +73,12 @@ import com.hrsthrt74.qstile.ui.LocalNavPageAction
 import com.hrsthrt74.qstile.ui.LocalTopLayer
 import com.hrsthrt74.qstile.ui.MaxContentWidth
 import com.hrsthrt74.qstile.ui.NavPageActionState
+import com.hrsthrt74.qstile.ui.NavTrailingAction
 import com.hrsthrt74.qstile.ui.TopLayerHost
 import com.hrsthrt74.qstile.ui.TopLayerState
 import com.hrsthrt74.qstile.ui.blurBarColors
 import com.hrsthrt74.qstile.ui.components.AppDialog
 import com.hrsthrt74.qstile.ui.components.LocalOverlayBackdrop
-import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconVector
 import com.hrsthrt74.qstile.ui.components.WhatsNewContent
 import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
@@ -113,24 +108,14 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassShadow
-import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.All
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
-import top.yukonga.miuix.kmp.material.GlassShadows
-import top.yukonga.miuix.kmp.material.GlassShape
-import top.yukonga.miuix.kmp.material.drawEdgeStroke
-import top.yukonga.miuix.kmp.material.drawGlassMask
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
@@ -310,6 +295,17 @@ private fun MainContent(onRequestShizukuPermission: ((Boolean) -> Unit) -> Unit)
     // 页面 → 底部导航栏的动作桥：磁贴编辑页把「添加磁贴」入口注册进来，
     // 窄屏玻璃底栏在选中编辑页时把它渲染成 trailingAction（跟随按钮）。
     val navPageAction = remember { NavPageActionState() }
+
+    // 切走编辑页即退出删除模式。
+    // 删除模式是「这一次进来要清几颗磁贴」的临时状态，用户点别的 Tab 或横滑翻页后
+    // 再回到编辑页，不该看到一堆还在晃、还挂着红色角标的磁贴。
+    // 这里走编辑页注册的回调（而不是直接改 navPageAction.isDeleteMode）：模式的唯一真相在
+    // ViewModel，反向写标记会造出「按钮显示完成、网格还在晃」的半退出状态。
+    LaunchedEffect(mainPagerState.selectedPage) {
+        if (mainPagerState.selectedPage != Screen.allPages.indexOf(Screen.Config)) {
+            navPageAction.onExitDeleteMode?.invoke()
+        }
+    }
 
     // 注入宽屏标志（供 contentBottomPadding 计算）与顶层浮层宿主。
     // TopLayerHost 放在导航内容之后绘制，位于所有 chrome 之上。
@@ -516,62 +512,26 @@ private fun CompactScreenContent(
     // 底部导航栏的「跟随按钮」（官方 demo 的 trailingAction 写法）：
     // 仅当处于玻璃风格、且当前选中「磁贴编辑」页、并且该页已把「添加磁贴」动作注册进来时才显示。
     // 经典 NavigationBar 没有 trailingAction 槽，故经典风格不提供（入口仍在网格末尾的按钮）。
+    //
+    // 槽位内容是「添加磁贴 / 完成」两颗按钮，切换交给 NavTrailingAction 内部的 AnimatedContent；
+    // 两者尺寸一致，切换时底栏胶囊宽度不会跳动（barSidePadding 只按「有没有按钮」判断）。
     val navPageAction = LocalNavPageAction.current
     val configPageIndex = Screen.allPages.indexOf(Screen.Config)
     val onAddTile = navPageAction?.onAddTile
+    val deleteMode = navPageAction?.isDeleteMode == true
+    val onExitDeleteMode = navPageAction?.onExitDeleteMode
     val navTrailingAction: (@Composable () -> Unit)? =
         if (glassStyle && mainPagerState.selectedPage == configPageIndex && onAddTile != null) {
             {
-                // 「添加磁贴」跟随按钮：主色实心圆 + 反白图标，尺寸沿用官方 example 的
-                // 「NavigationBar search button」（直径 = 胶囊高度，图标 28dp）。
-                // 按钮改为主色实心后不再需要玻璃材质，故直接用 Box 绘制，并挂 miuix 自带的
-                // Modifier.glassPress 做「按压下沉」（缩放量按短边换算，松手回弹，无需自己写动画）。
-                val pressSource = remember { MutableInteractionSource() }
-                // 按钮轮廓（圆形 squircle）与官方按钮同款描边（TopAppBar 小号 bloom stroke）
-                val buttonShape = GlassShape(GlassNavigationBarDefaults.Height / 2)
-                val buttonStroke = GlassTopAppBarDefaults.buttonStroke()
-                Box(
-                    modifier = Modifier
-                        .size(GlassNavigationBarDefaults.Height)
-                        // 阴影要画在按钮轮廓之外，且不能被 graphicsLayer 缩放影响，
-                        // 故挂在 glassPress 之前：阴影参数照搬玻璃底栏胶囊的默认值
-                        // （GlassShadows.Float：黑色 5%、radius 24、dispersion 0.5），
-                        // 让跟随按钮和底栏胶囊的投影保持一致。
-                        .glassShadow(buttonShape, GlassShadows.Float)
-                        // 下沉动画作用在背景 + 内容上（graphicsLayer 缩放整层）
-                        .glassPress(pressSource)
-                        .clickable(
-                            interactionSource = pressSource,
-                            indication = null,
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onAddTile()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // 底色层：主色填充 + 玻璃描边高光 + 玻璃遮罩
-                    // （照搬 GlassIconButton 在「无 backdrop」时的绘制：drawEdgeStroke + drawGlassMask，
-                    //   DstIn 遮罩需要独立离屏层，否则会把整个窗口内容一起裁掉）
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .background(MiuixTheme.colorScheme.primary, buttonShape)
-                            .drawWithContent {
-                                drawContent()
-                                drawEdgeStroke(buttonShape, buttonStroke, 1f)
-                                drawGlassMask(buttonShape)
-                            }
-                    )
-                    SymbolIcon(
-                        symbol = MiuixIcons.Symbol.Add,
-                        contentDescription = stringResource(R.string.config_add_desc),
-                        modifier = Modifier.size(28.dp),
-                        // 实心主色按钮上的加号用字重上限（700），比 Demibold(500) 更压得住底
-                        weight = SymbolWeights.Max,
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
+                NavTrailingAction(
+                    isDeleteMode = deleteMode,
+                    onAddTile = onAddTile,
+                    onExitDeleteMode = { onExitDeleteMode?.invoke() },
+                    // 跟随按钮复用底栏胶囊的采样层：trailingAction 是胶囊的同级节点
+                    //（glassPanel 只挂在胶囊上），且底栏在 AppPager 的录制子树之外，
+                    // 采样不会成环，材质才能和胶囊保持一致
+                    backdrop = backdrop,
+                )
             }
         } else {
             null

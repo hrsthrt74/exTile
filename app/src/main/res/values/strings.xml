@@ -294,6 +294,10 @@
     <string name="config_menu_add_tile">Add exTile tile</string>
     <string name="config_menu_add_tile_summary">To the control center</string>
     <string name="config_menu_clear">Clear current tiles</string>
+    <!-- 删除模式：菜单项进入 / 退出，以及删除模式下的角标与完成按钮 -->
+    <string name="config_menu_delete_mode">Batch delete tiles</string>
+    <string name="config_delete_mode_done">Done</string>
+    <string name="config_delete_tile_desc">Delete this tile</string>
     <string name="config_clear_summary">This will clear all tile config. This action cannot be undone.</string>
     <!-- In creative mode "Clear" only affects the current layer; the exTile tile is kept -->
     <string name="config_clear_summary_creative">This will clear the tiles in Layer %1$d (the exTile tile is kept). This action cannot be undone.</string>

@@ -294,6 +294,10 @@
     <string name="config_menu_add_tile">添加 exTile 磁贴</string>
     <string name="config_menu_add_tile_summary">到控制中心</string>
     <string name="config_menu_clear">清除当前配置的磁贴</string>
+    <!-- 删除模式：菜单项进入 / 退出，以及删除模式下的角标与完成按钮 -->
+    <string name="config_menu_delete_mode">批量删除磁贴</string>
+    <string name="config_delete_mode_done">完成</string>
+    <string name="config_delete_tile_desc">删除此磁贴</string>
     <string name="config_clear_summary">将清空全部磁贴配置，此操作不可撤销。</string>
     <!-- 创造模式下「清除配置」只清当前层；exTile 必须保留（唯一的切层入口） -->
     <string name="config_clear_summary_creative">将清空「层 %1$d」的磁贴（exTile 磁贴会保留），此操作不可撤销。</string>

@@ -1,12 +1,14 @@
 package com.hrsthrt74.qstile.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -101,7 +103,29 @@ fun TileConfigScreen() {
     val navPageAction = LocalNavPageAction.current
     DisposableEffect(navPageAction, addSheetState) {
         navPageAction?.onAddTile = { addSheetState.show() }
-        onDispose { navPageAction?.onAddTile = null }
+        // 删除模式下的「完成」按钮：App 层只负责画按钮，真正的状态切换由页面负责
+        navPageAction?.onExitDeleteMode = { viewModel.exitDeleteMode() }
+        onDispose {
+            navPageAction?.onAddTile = null
+            navPageAction?.onExitDeleteMode = null
+        }
+    }
+
+    // 把删除模式同步给底栏：按钮据此从「添加」换成「完成」。
+    // 用 SideEffect（而不是 LaunchedEffect）：这是「把状态写进另一份状态」的同步映射，
+    // 需要跟本帧一起生效；用协程会晚一帧，表现为底栏按钮慢半拍才变。
+    if (navPageAction != null) {
+        SideEffect { navPageAction.isDeleteMode = viewModel.isDeleteMode }
+    }
+
+    // 返回键退出删除模式（页面级返回：非弹窗场景，miuix 不提供，故手动注册；
+    // 与 OobeScreen 的「翻回上一页」是同一套用法）。
+    //
+    // 只在删除模式期间启用：其余时间完全不拦截，返回键仍走系统 / miuix 的默认路径
+    // （退出应用、或先关掉打开着的 Sheet —— 本回调注册于页面开头，Sheet 的回调在其后注册、
+    //  优先级更高，所以 Sheet 打开时按返回是先关 Sheet，不会被这里抢走）。
+    BackHandler(enabled = viewModel.isDeleteMode) {
+        viewModel.exitDeleteMode()
     }
 
     // 两个确认操作对话框的显示状态（统一由 AppDialog 管理）
@@ -151,6 +175,16 @@ fun TileConfigScreen() {
                 // 菜单项只负责弹出确认对话框，真正的数据操作在对话框确认后执行
                 onClearClick = { clearConfirmDialogState.show() },
                 onImportClick = { importConfirmDialogState.show() },
+                // 「删除磁贴」是模式开关：再点一次（此时菜单项显示「完成」）走退出，
+                // 这样宽屏 / 经典风格（底栏没有跟随按钮）也始终有一个菜单内的退出入口。
+                isDeleteMode = viewModel.isDeleteMode,
+                onDeleteModeClick = {
+                    if (viewModel.isDeleteMode) {
+                        viewModel.exitDeleteMode()
+                    } else {
+                        viewModel.enterDeleteMode()
+                    }
+                },
                 scrollBehavior = scrollBehavior,
                 backdrop = backdrop,
                 overlayBackdrop = pageBackdrop,

@@ -49,6 +49,8 @@ import top.yukonga.miuix.kmp.icon.symbol.AddCircle
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Remove2
 import top.yukonga.miuix.kmp.icon.symbol.Undo
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.menu.WindowIconDropdownMenu
@@ -60,7 +62,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 由原来的页内局部函数 [TileConfigScreen] 的 `TileTopAppBar` 拆分而来，职责保持不变：
  * - 标题：宽屏（侧边 NavigationRail）用紧凑形态，窄屏保留大标题形态；
  * - 右侧动作：撤销上一步（仅在存在可撤销快照时显示）+「更多」菜单
- *   （添加 exTile 磁贴 / 从系统导入 / 清除配置）；
+ *   （添加 exTile 磁贴 / 删除磁贴 / 从系统导入 / 清除配置）；
  * - 玻璃风格下，「更多」菜单用 [GlassActionMenu] 并经 [TopLayer] 提升到应用根部，
  *   避免被顶栏 / 玻璃侧栏遮挡或被 Pager 页面裁剪；
  * - 经典风格下直接用 [WindowIconDropdownMenu]（内部自管显隐状态）。
@@ -77,6 +79,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param onAddTileClick 点击「添加 exTile 磁贴」——把 exTile 磁贴加入控制中心（动作与 OOBE 一致）
  * @param onClearClick 点击「清除配置」（由调用方弹确认对话框，本组件不直接操作数据）
  * @param onImportClick 点击「从系统导入磁贴」（同上）
+ * @param isDeleteMode 是否处于删除模式：为 true 时菜单里的「删除磁贴」变成「完成」+ 对勾图标
+ * @param onDeleteModeClick 点击「删除磁贴 / 完成」（由调用方切换删除模式）
  * @param scrollBehavior 顶栏滚动行为（大标题折叠等），由页面与网格共享同一个实例
  * @param backdrop 顶栏模糊采样源（只覆盖滚动内容区）
  * @param overlayBackdrop 玻璃「更多」菜单的模糊采样源（覆盖整页、含顶栏）
@@ -89,6 +93,8 @@ fun TileConfigTopBar(
     onAddTileClick: () -> Unit,
     onClearClick: () -> Unit,
     onImportClick: () -> Unit,
+    isDeleteMode: Boolean,
+    onDeleteModeClick: () -> Unit,
     scrollBehavior: ScrollBehavior,
     backdrop: LayerBackdrop?,
     overlayBackdrop: LayerBackdrop?,
@@ -104,25 +110,34 @@ fun TileConfigTopBar(
     val currentOnAddTile by rememberUpdatedState(onAddTileClick)
     val currentOnClear by rememberUpdatedState(onClearClick)
     val currentOnImport by rememberUpdatedState(onImportClick)
+    val currentOnDeleteMode by rememberUpdatedState(onDeleteModeClick)
 
     // 菜单项列表：两种形态（玻璃 / 经典）共用同一份定义，每条带图标。
     // 「添加 exTile 磁贴」用两行形态：text 是主标题，summary 是灰色副标题。
     // 「清除配置」标 destructive，渲染成错误色以提示不可逆。
     //
+    // 「删除磁贴」是**模式开关**：进入后菜单项就地变成「完成」+ 对勾，
+    // 这样宽屏 / 经典风格（底栏没有跟随按钮）也始终有一个菜单内的退出入口，不会陷在模式里出不来。
+    //
     // 与下面两项之间的分割线：miuix 的菜单只在**分组之间**画线（经典路径见
     // DropdownEntriesContent 在 entry 之间插 HorizontalDivider；玻璃路径见
     // GlassActionMenu 在 groups 之间插 HorizontalDivider），条目本身没有
-    // 「分隔」属性。因此这里刻意拆成两个分组——「加磁贴」独占一组，
-    // 「从系统导入」+「清除配置」一组，天然得到一条分割线，且两种风格表现一致。
+    // 「分隔」属性。因此这里刻意拆成三个分组——「加磁贴」/「删除模式」/「导入 + 清除」，
+    // 天然得到两条分割线，且两种风格表现一致。
     val addTileMenuText = stringResource(R.string.config_menu_add_tile)
     val addTileMenuSummary = stringResource(R.string.config_menu_add_tile_summary)
     val clearMenuText = stringResource(R.string.config_menu_clear)
     val importSystemMenuText = stringResource(R.string.settings_import_system_title)
+    val deleteModeMenuText = stringResource(
+        if (isDeleteMode) R.string.config_delete_mode_done else R.string.config_menu_delete_mode
+    )
     val moreMenuGroups = remember(
         addTileMenuText,
         addTileMenuSummary,
         clearMenuText,
-        importSystemMenuText
+        importSystemMenuText,
+        deleteModeMenuText,
+        isDeleteMode,
     ) {
         listOf(
             // 第一组：「添加 exTile 磁贴」（增益动作）
@@ -134,7 +149,18 @@ fun TileConfigTopBar(
                     onClick = { currentOnAddTile() },
                 )
             ),
-            // 第二组：导入 + 清除（清除是破坏性动作，固定压尾）
+            // 第二组：「删除模式」独占一组。
+            // 它既不是往控制中心加东西（上一组），也不是改配置数据（下一组），
+            // 而是给整个页面换一套交互，夹在两者中间单开一组，顺便用分割线把它和破坏性动作隔开。
+            // 单行形态：进入后就地变成「完成」+ 对勾，一行字足够说明，不需要副标题。
+            listOf(
+                ActionMenuItem(
+                    text = deleteModeMenuText,
+                    icon = if (isDeleteMode) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Remove2,
+                    onClick = { currentOnDeleteMode() },
+                ),
+            ),
+            // 第三组：导入 + 清除（清除是破坏性动作，固定压尾）
             listOf(
                 ActionMenuItem(
                     text = importSystemMenuText,

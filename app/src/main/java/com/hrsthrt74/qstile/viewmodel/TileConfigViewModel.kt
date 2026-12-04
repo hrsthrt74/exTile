@@ -114,6 +114,42 @@ class TileConfigViewModel : ViewModel() {
     /** 当前选中要操作的磁贴 */
     var selectedTileForMenu by mutableStateOf<String?>(null)
 
+    // ==================== 删除模式 ====================
+
+    /**
+     * 是否处于「删除模式」（iOS 主屏那种编辑态）。
+     *
+     * 纯内存态，不持久化：它是「这次进来要清几颗磁贴」的一次性操作状态，
+     * 用户退出页面 / 按返回 / 点「完成」都应当回到普通浏览态。
+     *
+     * 开启后网格的行为变化（全部在 UI 层消费）：
+     * - 磁贴轻微晃动（提示「现在是可操作的编辑态」）；
+     * - 每颗可删除的磁贴右上角出现删除按钮，点一下删一颗，**不退出模式**；
+     * - 长按拖拽与点击弹出操作菜单都被关闭（避免和删除按钮抢手势，
+     *   且删除模式下点磁贴本身没有明确语义）。
+     */
+    var isDeleteMode by mutableStateOf(false)
+        private set
+
+    /** 进入删除模式 */
+    fun enterDeleteMode() {
+        // 进入前先把磁贴操作菜单收掉：菜单与删除按钮会叠在同一颗磁贴上，
+        // 而且玻璃菜单展开时会把磁贴本体隐藏（contentHidden），角标跟着一起消失。
+        showTileMenu = false
+        selectedTileForMenu = null
+        isDeleteMode = true
+    }
+
+    /**
+     * 退出删除模式。
+     *
+     * 所有退出路径（底栏「完成」、返回键、切走页面、菜单里的「完成」）都走这里，
+     * 保证不会出现「按钮显示完成、网格还在晃」这种半退出状态。
+     */
+    fun exitDeleteMode() {
+        isDeleteMode = false
+    }
+
     // ==================== 变体切换菜单项状态 ====================
 
     /**

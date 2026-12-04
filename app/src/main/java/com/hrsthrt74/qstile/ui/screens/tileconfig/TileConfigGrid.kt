@@ -2,14 +2,20 @@ package com.hrsthrt74.qstile.ui.screens.tileconfig
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +29,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,13 +39,16 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.withoutEventHandling
 import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -52,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +83,8 @@ import com.hrsthrt74.qstile.ui.contentBottomPadding
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.TileConfigViewModel
 import com.hrsthrt74.qstile.viewmodel.VariantSwitchResult
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
@@ -95,6 +108,8 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddCircle
 import top.yukonga.miuix.kmp.icon.symbol.AiWriting
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.SubtractSetCircleBottom
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
@@ -109,6 +124,38 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
  * 这个值不会被消费；将来若换成 `GlassTransformPopup`，它就是形变起点的圆角。
  */
 private val TileMenuAnchorCornerRadius = 34.dp
+
+/** 删除模式：磁贴右上角删除按钮的直径 */
+private val TileDeleteBadgeSize = 22.dp
+
+/**
+ * 删除按钮相对圆形底右上角点的**内缩量**。
+ *
+ * 角标中心默认落在圆底的右上角点上（偏移量 = 半径，此时有一半悬在圆外，最贴近 iOS）；
+ * 内缩 9dp 后中心正好落到圆底 45° 的边缘点上——半径 34dp 的 45° 点是 (24.04, 24.04)，
+ * 距包围盒右 / 上边缘各 9.96dp。观感是「角标压在图标拐角」，比悬在圆外更收敛，
+ * 且整个按钮都留在格子的排版范围内，不会顶到隔壁磁贴。
+ */
+private val TileDeleteBadgeInset = 9.dp
+
+/**
+ * 删除模式：删除按钮里「减号」的字号。
+ *
+ * 比按钮本身还大，是因为 `SubtractSetCircleBottom` 只画了一根减号（不是带圆底的完整图标）：
+ * 它的字形只占 em-box 宽度的 39%（实测 x 404..926 / 1330），按 22dp 画出来减号只有 8.6dp，
+ * 在 22dp 的圆里显得又小又空；给到 26dp 后减号约 10dp（≈ 圆直径的 46%），比例接近 iOS 角标。
+ * 图标本身居中对齐，超出按钮的部分只有空白，不会被看出来。
+ */
+private val TileDeleteBadgeIconSize = 26.dp
+
+/** 删除模式晃动：最大摆角（度）。够看出来在动，又不至于被当成「布局错位」 */
+private const val DeleteWobbleMaxAngleDeg = 1.0f
+
+/** 删除模式晃动：一个完整来回的时长（毫秒）。iOS 主屏约 3Hz，这里略慢一点更稳 */
+private const val DeleteWobbleCycleMs = 320
+
+/** 2π：晃动相位的循环长度 */
+private val TwoPi: Float = (2.0 * PI).toFloat()
 
 /**
  * 本组件是**壳**：普通模式直接渲染一份 [CreativeGridLayer]；创造模式用 `AnimatedContent`
@@ -226,6 +273,12 @@ private fun CreativeGridLayer(
     // 应用风格：开 = Glass，关 = 经典（虚线框颜色等与风格无关，仅菜单与按钮形态相关）
     val isGlassStyle = LocalThemeSettings.current.progressiveBlur
 
+    // 删除模式：只在当前编辑层生效。镜像层是切层动画里正在淡出的旧画面，
+    // 不参与任何交互（不晃、不挂角标、点了也不删），否则会对着一个 150ms 后就消失的副本误删。
+    val deleteMode = !isMirror && viewModel.isDeleteMode
+    // 晃动时钟：全网格共用一条无限动画（未进删除模式时恒 0，完全不创建动画）
+    val wobbleClock = rememberDeleteWobbleClock(enabled = deleteMode)
+
     // 网格内容顶部避让：Scaffold 内容区从 (0,0) 开始、topBar 叠在上方，
     // 用 contentPadding 让内容从顶栏下方开始（同时内容顶部会进入顶栏采样区供模糊捕获）。
     // 注意：LazyGrid 的 item offset 不包含 contentPadding——contentPadding 是在
@@ -317,10 +370,52 @@ private fun CreativeGridLayer(
         }
     }
 
-    // 网格末尾的添加按钮区域，占满整行。
-    // 系统磁贴与第三方磁贴已合并到同一个 Sheet（用 TabRow 切换来源），故只需一个入口按钮。
+    // 网格末尾的动作区，占满整行。两种含义、同一个位置：
+    // - 普通模式 =「添加磁贴」实心主色按钮（系统磁贴与第三方磁贴已合并到同一个 Sheet，
+    //   用 TabRow 切换来源，故只需一个入口）；
+    // - 删除模式 =「完成」无底色按钮。删除模式下再加磁贴没有意义，而这块在宽屏 / 经典风格下
+    //   是唯一常驻的动作入口（底栏跟随按钮只在窄屏玻璃风格存在），正好用来退出删除模式，
+    //   保证任何布局都不会陷在删除模式里没有可见出口。
     @Composable
-    fun AddTilesSection() {
+    fun TilesFooterSection() {
+        if (deleteMode) {
+            Button(
+                onClick = {
+                    // 镜像层只是淡出的旧画面，不该响应
+                    if (isMirror) return@Button
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    viewModel.exitDeleteMode()
+                },
+                // 「不加底色」：背景透明、文字取 onBackground（与底栏「完成」同一档颜色），
+                // 破坏性操作已经由晃动 + 红色角标表达，这里再压一块实色反而抢戏
+                colors = ButtonDefaults.buttonColors(
+                    color = Color.Transparent,
+                    disabledColor = Color.Transparent,
+                    contentColor = MiuixTheme.colorScheme.onBackground,
+                    disabledContentColor = MiuixTheme.colorScheme.onBackground,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .pressable(
+                        interactionSource = null,
+                        indication = SinkFeedback(),
+                        delay = null
+                    )
+            ) {
+                SymbolIcon(
+                    MiuixIcons.Symbol.Ok,
+                    stringResource(R.string.config_delete_mode_done),
+                    weight = SymbolWeights.Normal,
+                )
+                Text(
+                    stringResource(R.string.config_delete_mode_done),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            return
+        }
+
         Button(
             onClick = {
                 // 镜像层只是淡出的旧画面，点它不该打开「添加磁贴」
@@ -462,6 +557,12 @@ private fun CreativeGridLayer(
                 val customNames = rememberCustomTileNames(tile)
                 val displayName = customNames?.first
                     ?: TileCatalog.getDisplayName(tile, viewModel.profile)
+                // 删除模式的晃动：相位与幅度按 spec 派生（见 deleteWobbleSeedOf），
+                // 所以每颗磁贴的节奏都不一样，不会整齐得像在排队
+                val wobbleSeed = remember(tile) { deleteWobbleSeedOf(tile) }
+                // 创造模式下当前变体的 exTile 不允许删除（它是唯一的切层入口），
+                // 所以删除模式里它既不晃也不挂角标——免得用户点了半天没反应
+                val canDeleteThisTile = viewModel.canDeleteTile(tile)
                 Box {
                     TileGridCell(
                         // 注意：这里与菜单标题行的图标是**两次独立调用**，不要提取成变量共用。
@@ -472,8 +573,11 @@ private fun CreativeGridLayer(
                         subtitle = customNames?.second ?: tile,
                         onClick = {
                             // 镜像层不响应点击：它和当前层往往有同名 spec 的磁贴，
-                            // 点中会写 selectedTileForMenu，让页面级菜单对着正在淡出的副本展开
-                            if (!isMirror) {
+                            // 点中会写 selectedTileForMenu，让页面级菜单对着正在淡出的副本展开。
+                            // 删除模式下也不响应：此时磁贴本身没有明确语义，
+                            // 弹菜单还会把角标一起隐藏（玻璃菜单的 contentHidden），
+                            // 用户会以为「角标怎么没了」。
+                            if (!isMirror && !deleteMode) {
                                 viewModel.selectedTileForMenu = tile
                                 viewModel.showTileMenu = true
                             }
@@ -488,15 +592,31 @@ private fun CreativeGridLayer(
                         // 长按拖拽把手 + 拖起缩放挂在最外层；间距与尺寸由组件统一。
                         // 镜像层不挂拖拽句柄：它是即将销毁的旧层画面，拖动毫无意义，
                         // 而且真拖起来会往那个只剩 150ms 寿命的 reorderable 状态里灌回调。
+                        // 删除模式同样不挂：手指按向角标时容易长按误触、把磁贴拖走，
+                        // 而拖拽本来也不是删除模式要做的事（要排序先退出）。
                         modifier = Modifier
                             .then(
-                                if (isMirror) Modifier
+                                if (isMirror || deleteMode) Modifier
                                 else Modifier.longPressDraggableHandle(
                                     onDragStarted = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
                                 )
                             )
+                            // 删除模式的微幅晃动（iOS 主屏观感）。
+                            // 相位在绘制阶段读取（wobbleClock 是 State）：每帧只让这一层重绘，
+                            // 不触发重组——磁贴里有位图图标，重组代价比重绘高得多。
+                            .graphicsLayer {
+                                rotationZ = if (deleteMode && canDeleteThisTile) {
+                                    sin(wobbleClock.value + wobbleSeed.first) *
+                                        DeleteWobbleMaxAngleDeg * wobbleSeed.second
+                                } else {
+                                    // 必须显式归零：退出删除模式时这个 lambda 会被重新执行，
+                                    // 不清零的话最后一帧的旋转角会一直留在图层上。
+                                    // 不可删除的磁贴（创造模式里的 exTile）也不晃：不晃 = 一眼看出「这颗动不了」
+                                    0f
+                                }
+                            }
                             .scale(scale),
                         // 锚点只挂在**圆形底**上，而不是整格：
                         // 它会在菜单展开期间把宿主节点瞬时置为 alpha 0，挂在整格上会连标题一起
@@ -511,6 +631,23 @@ private fun CreativeGridLayer(
                         // 上报圆形底的窗口边界：GlassTransformPopup 用它作为形变副本的落点。
                         // 空 Box 不画任何内容，只做坐标上报。
                         Box(modifier = Modifier.matchParentSize().glassPopupAnchorContent(menuAnchor))
+
+                        // 删除按钮（右上角红色角标）。
+                        // 挂在 circleContent（圆形底的 BoxScope）里而不是整格上：
+                        // 格子宽度随屏幕变化（宽屏内容还有 840dp 限宽，格子会很宽），
+                        // 只有以**圆形底**为锚点，角标才能在任何屏宽下都贴着图标右上角。
+                        // 偏移量让角标中心落在圆底的 45° 边缘点上（见 [TileDeleteBadgeInset]）
+                        if (deleteMode && canDeleteThisTile) {
+                            TileDeleteBadge(
+                                onClick = { viewModel.deleteTile(tile, context) },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(
+                                        x = TileDeleteBadgeSize / 2 - TileDeleteBadgeInset,
+                                        y = TileDeleteBadgeInset - TileDeleteBadgeSize / 2,
+                                    ),
+                            )
+                        }
 
                         // 经典风格：菜单展开时读一次系统配置，决定「切到哪个版本」与是否禁用。
                         // 玻璃形态的对应逻辑在 TileConfigTileActionMenu 里。
@@ -783,7 +920,7 @@ private fun CreativeGridLayer(
 
                 // 添加按钮区域，占满整行
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    AddTilesSection()
+                    TilesFooterSection()
                 }
             }
 
@@ -835,5 +972,89 @@ private fun CreativeGridLayer(
                 }
             }
         }
+    }
+}
+
+/**
+ * 删除模式的「晃动时钟」：0..2π 的循环相位，整个网格共用一份。
+ *
+ * 为什么共用一份而不是每颗磁贴各起一条 infinite transition：
+ * 30 颗磁贴各跑一条无限动画就是 30 条帧回调；共用一份后只有一条，
+ * 每颗磁贴用自己的相位偏移（见 [deleteWobbleSeedOf]）错开节奏，观感完全一样。
+ *
+ * 未进入删除模式时返回恒为 0 的静态值，**不创建任何无限动画**：
+ * 本函数在普通模式下也会被组合，若无条件创建 infinite transition，
+ * 它会一直占着帧时钟（每次帧回调都白白唤醒一次，息屏前都不停）。
+ *
+ * 返回 `State<Float>` 而不是 `Float`：调用方在 `graphicsLayer {}` 里读它，
+ * 让相位变化只触发**重绘**，不触发每帧重组。
+ *
+ * @param enabled 是否处于删除模式
+ */
+@Composable
+private fun rememberDeleteWobbleClock(enabled: Boolean): State<Float> {
+    if (!enabled) return remember { mutableFloatStateOf(0f) }
+    val transition = rememberInfiniteTransition(label = "deleteWobble")
+    return transition.animateFloat(
+        initialValue = 0f,
+        targetValue = TwoPi,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = DeleteWobbleCycleMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "deleteWobbleClock",
+    )
+}
+
+/**
+ * 由磁贴 spec 派生晃动参数：`first` = 相位偏移（0..2π），`second` = 幅度系数（0.85..1.0）。
+ *
+ * 用 spec 的 hash 而不是随机数：同一颗磁贴每次进删除模式的节奏都一致
+ * （不会「这次往左摆、下次往右摆」地跳相），而不同 spec 的 hash 天然不同，
+ * 观感上就是「各晃各的」。取低 8 位做相位、高 8 位做幅度，两段互不干扰。
+ */
+private fun deleteWobbleSeedOf(tile: String): Pair<Float, Float> {
+    val hash = tile.hashCode()
+    val phase = ((hash and 0xFF) / 256f) * TwoPi
+    val amplitude = 0.85f + (((hash shr 8) and 0xFF) / 256f) * 0.15f
+    return phase to amplitude
+}
+
+/**
+ * 删除模式里磁贴右上角的删除按钮：error 色圆底 + 减号图标。
+ *
+ * 图标用 `SubtractSetCircleBottom`——它只画了一根减号（不含圆底），
+ * 所以「error 色圆底」由本组件自己画，字号要比按钮大一圈（原因见 [TileDeleteBadgeIconSize]）。
+ *
+ * @param onClick 点击删除；点一次删一颗，**不退出**删除模式（由调用方决定）
+ * @param modifier 定位修饰符（调用方负责贴到圆形底右上角）
+ */
+@Composable
+private fun TileDeleteBadge(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = modifier
+            .size(TileDeleteBadgeSize)
+            .background(MiuixTheme.colorScheme.error, CircleShape)
+            // 不加水波纹：角标只有 22dp，涟漪会糊成一团；触觉反馈足以确认「点到了」
+            .clickable(
+                interactionSource = null,
+                indication = null,
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        SymbolIcon(
+            symbol = MiuixIcons.Symbol.SubtractSetCircleBottom,
+            contentDescription = stringResource(R.string.config_delete_tile_desc),
+            weight = SymbolWeights.Demibold,
+            tint = MiuixTheme.colorScheme.onError,
+            modifier = Modifier.size(TileDeleteBadgeIconSize),
+        )
     }
 }
