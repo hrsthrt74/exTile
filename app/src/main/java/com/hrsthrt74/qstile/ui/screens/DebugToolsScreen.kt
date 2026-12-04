@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -146,6 +147,8 @@ fun DebugToolsScreen() {
     val inputRequiredToast = stringResource(R.string.debug_input_required_toast)
     // 「已重置导览已读」提示：预解析，避免在协程/回调里调 getString 触发 lint
     val resetWhatsNewToast = stringResource(R.string.debug_reset_whats_new_toast)
+    // 「已重置创造模式说明已读」提示：同上
+    val resetCreativeIntroToast = stringResource(R.string.debug_reset_creative_intro_toast)
 
     // 设备能力快照（isXiaomi/isTablet/SDK 等一次性采集并缓存，见 DeviceProfile）
     val profile = remember { DeviceProfile.from(context) }
@@ -266,13 +269,13 @@ fun DebugToolsScreen() {
                         // 打开「添加系统磁贴」Sheet
                         DebugActionRow(
                             title = stringResource(R.string.debug_add_tile),
-                            highlight = true,
+                            color = MiuixTheme.colorScheme.primary,
                             onClick = { addTileSheetState.show() }
                         )
                         // 打开「添加自定义磁贴」Sheet（先清空上次输入）
                         DebugActionRow(
                             title = stringResource(R.string.debug_add_custom),
-                            highlight = true,
+                            color = MiuixTheme.colorScheme.primary,
                             onClick = {
                                 customTileInput = ""
                                 addCustomTileSheetState.show()
@@ -291,15 +294,38 @@ fun DebugToolsScreen() {
                 ) {
                     Column {
                         // 动作清单：标题 -> 点击回调。逐项渲染，行间不加分割线
+                        // （「重置已读」这类的破坏性动作已单独成卡，不混在这里）
                         val actions = listOf<Pair<String, () -> Unit>>(
                             // 打开「能力开关」调试 Sheet
                             stringResource(R.string.debug_capability) to { capabilitySheetState.show() },
                             // 预览「新特性导览」Sheet（正式入口见 App.kt：老用户升级后自动弹一次），
                             // 这里给一个随时可看的入口，方便调版式
                             stringResource(R.string.debug_open_whats_new) to { whatsNewSheetState.show() },
-                            // 清除「已看过本轮导览」记录：清掉后杀掉应用重进，会自动弹出导览，
-                            // 用来验证「老用户升级后自动弹一次」这条链路
-                            stringResource(R.string.debug_reset_whats_new) to {
+                        )
+
+                        actions.forEach { (title, onAction) ->
+                            DebugActionRow(title = title, onClick = onAction)
+                        }
+                    }
+                }
+            }
+
+            // 第三组：重置已读标记（破坏性动作单独成卡）
+            // 与「添加磁贴」那组同款：纯文字行、无右箭头、标题不用常规前景色，
+            // 这里用 error 色把「点下去会改变用户既有状态」这件事在视觉上先说明白
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Column {
+                        // 清除「已看过本轮导览」记录：清掉后杀掉应用重进，会自动弹出导览，
+                        // 用来验证「老用户升级后自动弹一次」这条链路
+                        DebugActionRow(
+                            title = stringResource(R.string.debug_reset_whats_new),
+                            color = MiuixTheme.colorScheme.error,
+                            onClick = {
                                 scope.launch {
                                     ConfigRepository.clearWhatsNewSeenTour(context)
                                     Toast.makeText(
@@ -310,10 +336,23 @@ fun DebugToolsScreen() {
                                 }
                             }
                         )
-
-                        actions.forEach { (title, onAction) ->
-                            DebugActionRow(title = title, onClick = onAction)
-                        }
+                        // 清除「已看过创造模式说明」记录：清掉后回设置页重新开启一次创造模式
+                        // （或先关再开）就会自动弹出说明。说明 Sheet 本身也有常驻入口
+                        // （设置 → 高级 → 创造模式开关右侧的 Info），这里只负责验证首次链路
+                        DebugActionRow(
+                            title = stringResource(R.string.debug_reset_creative_intro),
+                            color = MiuixTheme.colorScheme.error,
+                            onClick = {
+                                scope.launch {
+                                    ConfigRepository.clearCreativeIntroSeen(context)
+                                    Toast.makeText(
+                                        context,
+                                        resetCreativeIntroToast,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -906,15 +945,27 @@ fun DebugToolsScreen() {
     }
 }
 
+/**
+ * 调试页的动作行。
+ *
+ * miuix 标准列表行：标题在左、右箭头在右，点击整行触发回调。
+ *
+ * @param color 不为 null 时，标题使用该颜色且**不显示右箭头**——
+ *        纯文字行表示「这是一个动作」而不是「这里可以进去」，同时用颜色区分性质：
+ *        - primary：主入口（「添加磁贴」这类常规功能）
+ *        - error：「重置已读」这类会改掉用户既有状态的破坏性动作
+ *        传 null（默认）则保持常规前景色 + 右箭头。
+ */
 @Composable
-private fun DebugActionRow(title: String, highlight: Boolean = false, onClick: () -> Unit) {
-    // miuix 标准列表行：标题在左、箭头在右，点击整行触发回调。
-    // highlight = true 时标题使用主题 primary 色（用于「添加磁贴」这类主入口），
-    // 且不显示右箭头——纯文字主入口，视觉上更像「动作」而非「跳转」
-    if (highlight) {
+private fun DebugActionRow(
+    title: String,
+    color: Color? = null,
+    onClick: () -> Unit,
+) {
+    if (color != null) {
         BasicComponent(
             title = title,
-            titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),
+            titleColor = BasicComponentDefaults.titleColor(color = color),
             onClick = onClick
         )
     } else {

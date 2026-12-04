@@ -79,6 +79,18 @@ object ConfigRepository {
     private val CREATIVE_LAYER1_DEVICE_CENTER = booleanPreferencesKey("creative_layer1_device_center")
     private val CREATIVE_LAYER2_DEVICE_CENTER = booleanPreferencesKey("creative_layer2_device_center")
 
+    /**
+     * 「已看过创造模式说明」key。
+     *
+     * 只控制「首次成功开启创造模式后自动弹一次说明」这一件事，与配置数据无关：
+     * - 没有这个 key / 值为 false → 本次成功开启后自动弹说明；
+     * - 值为 true → 不再自动弹，用户只能通过开关右侧的 Info 按钮查看。
+     *
+     * 独立于 [CREATIVE_MODE_ENABLED]：关闭创造模式不会把说明「重新变成未读」，
+     * 否则反复开关会反复弹窗（用户已经知道这是什么了）。
+     */
+    private val CREATIVE_INTRO_SEEN = booleanPreferencesKey("creative_intro_seen")
+
     private val DEFAULT_EXPANDED = listOf("wifi", "bt", "cell", "airplane", "flashlight", "hotspot")
     private val DEFAULT_COLLAPSED = listOf("wifi", "bt", "cell")
 
@@ -774,6 +786,39 @@ object ConfigRepository {
     suspend fun saveCreativeEnabled(context: Context, enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[CREATIVE_MODE_ENABLED] = enabled
+        }
+    }
+
+    /**
+     * 是否已经看过「创造模式说明」。
+     *
+     * 调用时机是「用户成功开启创造模式之后」：一次性的 suspend 读取比订阅 Flow 更贴合
+     * 这个瞬时判断（开关回调里只需要一个布尔值，不需要界面跟着变化）。
+     *
+     * @return true 表示已经看过，不要再自动弹出说明
+     */
+    suspend fun isCreativeIntroSeen(context: Context): Boolean {
+        return context.dataStore.data.first()[CREATIVE_INTRO_SEEN] ?: false
+    }
+
+    /**
+     * 记录「创造模式说明已看过」。
+     *
+     * 写入时机是说明 Sheet **关闭之后**（与 [saveWhatsNewSeenTour] 一致）：
+     * 即使用户在阅读期间杀掉进程，下次开启时仍会再弹一次，保证说明至少被完整看到一次。
+     */
+    suspend fun saveCreativeIntroSeen(context: Context) {
+        context.dataStore.edit { preferences ->
+            preferences[CREATIVE_INTRO_SEEN] = true
+        }
+    }
+
+    /**
+     * 清除「已看过创造模式说明」记录（调试用）：清掉后再成功开启一次创造模式会重新弹出说明。
+     */
+    suspend fun clearCreativeIntroSeen(context: Context) {
+        context.dataStore.edit { preferences ->
+            preferences.remove(CREATIVE_INTRO_SEEN)
         }
     }
 

@@ -215,10 +215,23 @@
     <string name="settings_tablet_fixed_option_wifi_bt">WLAN + Bluetooth</string>
     <string name="settings_tablet_fixed_option_wifi_cell">WLAN + Mobile data</string>
     <string name="settings_creative_title">Creative mode</string>
-    <string name="settings_creative_summary">Keep two independent layouts, switch them by tapping the tile</string>
+    <string name="settings_creative_summary">Experimental feature</string>
     <string name="settings_creative_read_failed">Failed to read the current tile layout</string>
     <string name="settings_creative_write_failed">Failed to write the system layout. Check permissions.</string>
     <string name="settings_creative_exit_failed">Failed to restore the normal layout. Check permissions.</string>
+    <!-- ===== 创造模式说明 Sheet ===== -->
+    <!-- 首次成功开启创造模式后自动弹一次；之后只能点开关右侧的 Info 按钮查看 -->
+    <string name="creative_intro_title">Creative mode</string>
+    <string name="creative_intro_item1_title">Two switchable layers</string>
+    <string name="creative_intro_item1_summary">Tapping the exTile tile now switches layers</string>
+    <string name="creative_intro_item2_title">Arrange tiles freely</string>
+    <string name="creative_intro_item2_summary">Replace in place or page through — build each layer your way</string>
+    <string name="creative_intro_item3_title">Independent configuration</string>
+    <string name="creative_intro_item3_summary">Your expand/collapse layout stays untouched, and you can always switch back to this preset</string>
+    <!-- Info 图标按钮的无障碍描述 -->
+    <string name="creative_intro_info_desc">About creative mode</string>
+    <!-- 底部「知道了」按钮上方的实验性功能提示 -->
+    <string name="creative_intro_experimental_hint">Experimental feature, may still be rough. Please report any issues.</string>
     <string name="settings_clarity_title">Allow anonymous stats</string>
     <string name="settings_clarity_summary">Use Microsoft Clarity for anonymous usage stats to help improve the app. Restart is required after turning off.</string>
     <string name="settings_rerun_oobe_title">Run setup again</string>
@@ -397,6 +410,9 @@
     <!-- 重置「已看过导览」记录：清掉后重启应用会自动弹出导览，便于验证升级弹窗 -->
     <string name="debug_reset_whats_new">Reset tour seen flag</string>
     <string name="debug_reset_whats_new_toast">Tour flag cleared, restart the app to see it again</string>
+    <!-- 重置「已看过创造模式说明」记录：清掉后再成功开启一次创造模式会重新弹出说明 -->
+    <string name="debug_reset_creative_intro">Reset creative mode intro seen flag</string>
+    <string name="debug_reset_creative_intro_toast">Creative mode intro flag cleared</string>
     <string name="debug_show_unavailable_tiles">Show unavailable tiles</string>
     <string name="debug_show_unavailable_tiles_summary">In the edit page add-tiles sheet, also show preset tiles unavailable on this device (dimmed)</string>
     <string name="debug_show_no_icon_tiles">Show no-icon tiles</string>

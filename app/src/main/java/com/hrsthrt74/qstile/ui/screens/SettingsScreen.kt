@@ -29,11 +29,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hrsthrt74.qstile.BuildConfig
 import com.hrsthrt74.qstile.DebugToolsActivity
 import com.hrsthrt74.qstile.R
+import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.ui.AppTopBar
 import com.hrsthrt74.qstile.ui.LocalIsWideScreen
 import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.awaitStartupFrames
 import com.hrsthrt74.qstile.ui.components.DonateSheet
+import com.hrsthrt74.qstile.ui.components.CreativeIntroSheet
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
@@ -134,6 +136,9 @@ fun SettingsScreen() {
     val updateSheetState = rememberSheetState()
     // 从系统导入磁贴的确认对话框显示状态
     val importDialogState = rememberDialogState()
+    // 创造模式说明 Sheet 的显示状态：首次成功开启创造模式时由卡片自动 show()，
+    // 平时由开关右侧的 Info 按钮手动打开（两个入口共用这一个 State）
+    val creativeIntroSheetState = rememberSheetState()
     // 备份列表的删除确认 Dialog 状态（备份列表本身在「备份与恢复」Sheet 的恢复页签里）
     val deleteBackupDialogState = rememberDialogState()
     // 「从剪贴板导入」弹窗（粘贴 JSON + 恢复）状态
@@ -332,6 +337,7 @@ fun SettingsScreen() {
                             viewModel = viewModel,
                             scope = scope,
                             importDialogState = importDialogState,
+                            creativeIntroSheetState = creativeIntroSheetState,
                             backdrop = backdrop,
                         )
                     }
@@ -383,6 +389,18 @@ fun SettingsScreen() {
 
     // ---- 自定义磁贴名 Sheet ----
     CustomTileLabelSheet(state = customTileLabelSheetState, viewModel = viewModel)
+
+    // ---- 创造模式说明 Sheet ----
+    // 关闭后（退场动画结束）才写「已读过」标记：与「新特性导览」同款策略，
+    // 弹窗期间被杀进程的话下次开启还会再弹一次，保证说明至少被完整看到一次
+    CreativeIntroSheet(
+        state = creativeIntroSheetState,
+        onDismissed = {
+            scope.launch {
+                ConfigRepository.saveCreativeIntroSeen(context)
+            }
+        },
+    )
 
     // ---- 系统导入确认 Dialog ----
     ImportSystemTilesDialog(
