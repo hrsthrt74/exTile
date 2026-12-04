@@ -345,8 +345,6 @@
     <string name="home_stats_unit_times">次</string>
     <!-- 柱状图上方的小标题，%1$d = 天数 -->
     <string name="home_stats_recent_days">最近 %1$d 天</string>
-    <!-- 从未使用过磁贴时的空白态提示 -->
-    <string name="home_stats_empty">还没有使用记录，点一下控制中心里的 exTile 磁贴就会开始计数</string>
     <!-- 反馈卡片的标题与正文：正文按语言分流，简中引导进 QQ 群，其他语言引导去 GitHub Issues -->
     <string name="home_feedback_title">反馈</string>
     <string name="home_feedback_summary">遇到问题或有想法？点击加入 QQ 群~</string>

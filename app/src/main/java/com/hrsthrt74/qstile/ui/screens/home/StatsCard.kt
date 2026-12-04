@@ -115,16 +115,9 @@ internal fun StatsCard(stats: TileStats) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (stats.totalUsageCount == 0L) {
-                // 空白态：还没用过磁贴时给一句话，比画一排空格子更清楚
-                Text(
-                    text = stringResource(R.string.home_stats_empty),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colorScheme.onSurfaceVariantSummary
-                )
-            } else {
-                UsageHeatmap(stats = stats, today = LocalDate.now())
-            }
+            // 无记录时也照常画热力图（10 个浅灰占位格），
+            // 不再显示「还没有使用记录」提示：卡片高度恒定，避免统计从 0 变 1 时布局跳动。
+            UsageHeatmap(stats = stats, today = LocalDate.now())
         }
     }
 }
@@ -150,7 +143,7 @@ private fun UsageHeatmap(stats: TileStats, today: LocalDate) {
         (HeatmapDayCount - 1 downTo 0).map { offset -> today.minusDays(offset.toLong()) }
     }
     val counts = days.map { stats.usageOn(it) }
-    // 最大次数决定配色基准；全为 0 时用 1 避免除零（实际只在 totalUsageCount > 0 时渲染）
+    // 最大次数决定配色基准；完全没有记录时用 1 避免除零（此时每格都走「0 次」分支，只画占位灰）
     val maxCount = counts.max().coerceAtLeast(1L)
 
     Row(
