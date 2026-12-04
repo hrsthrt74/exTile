@@ -231,7 +231,8 @@ fun SettingsScreen() {
             // 统一自适应顶栏：渐进模糊开→官方 GlassTopAppBar，关→原版顶栏（普通模糊）
             // 窄屏保留大标题形态，宽屏（侧边导航栏）用无大标题形态
             AppTopBar(
-                title = stringResource(R.string.nav_settings),
+                // 紧凑小标题（收起态）不显示文字，只保留展开态大标题
+                title = "",
                 largeTitle = stringResource(R.string.nav_settings),
                 useLargeTitle = !LocalIsWideScreen.current,
                 scrollBehavior = scrollBehavior,

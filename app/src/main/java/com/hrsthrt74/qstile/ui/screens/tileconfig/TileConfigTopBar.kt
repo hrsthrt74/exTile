@@ -279,7 +279,8 @@ fun TileConfigTopBar(
 
     // 统一自适应顶栏：应用风格开 → 官方 GlassTopAppBar，关 → 原版顶栏（普通模糊）
     AppTopBar(
-        title = stringResource(R.string.config_title),
+        // 紧凑小标题（收起态）不显示文字，只保留展开态大标题
+        title = "",
         largeTitle = stringResource(R.string.config_title),
         // 宽屏（侧边 NavigationRail）用无大标题形态，窄屏保留大标题形态
         useLargeTitle = !LocalIsWideScreen.current,
