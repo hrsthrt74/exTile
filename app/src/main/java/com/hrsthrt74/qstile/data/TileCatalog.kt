@@ -64,6 +64,11 @@ object TileCatalog {
         // ===== 网络与连接 =====
         TileInfo("internet", "互联网", "网络与连接", setOf(TileRequirement.AOSP_ONLY, TileRequirement.MAX_SDK_36)),
         TileInfo("wifi", "WLAN", "网络与连接", iconResId = R.drawable.tile_wifi),
+        // Wi-Fi 通话（VoWiFi）：小米系统中每张 SIM 一个磁贴，spec 值固定为 vowifi1 / vowifi2。
+        // 仅海外版 MIUI / HyperOS 提供该磁贴（大陆版系统没有对应入口/服务），故用
+        // XIAOMI_NON_CHINA_ONLY 门控。图标暂时复用 WLAN 的图标（系统未提供独立图标）。
+        TileInfo("vowifi1", "VoWiFi 1", "网络与连接", setOf(TileRequirement.XIAOMI_NON_CHINA_ONLY), R.drawable.tile_wifi),
+        TileInfo("vowifi2", "VoWiFi 2", "网络与连接", setOf(TileRequirement.XIAOMI_NON_CHINA_ONLY), R.drawable.tile_wifi),
         TileInfo("cell", "移动数据", "网络与连接", setOf(TileRequirement.RequiresFeature(TileRequirement.FEATURE_TELEPHONY)), R.drawable.tile_data),
         TileInfo("bt", "蓝牙", "网络与连接", iconResId = R.drawable.tile_bluetooth),
         TileInfo("hotspot", "热点", "网络与连接", iconResId = R.drawable.tile_hotspot),
@@ -148,6 +153,40 @@ object TileCatalog {
         // ===== 其他 =====
         TileInfo("edit", "编辑", "其他", setOf(TileRequirement.XIAOMI_ONLY))
     )
+
+    /**
+     * 大陆版小米系统上「屏蔽展示」的磁贴集合。
+     *
+     * 这些磁贴只在海外版 MIUI / HyperOS 中存在。若大陆版系统里检测到它们（例如用户跨区刷过机、
+     * 或 systemui 残留了对应 spec），应用要做两件事：
+     * 1. **不展示**——编辑页网格、添加磁贴列表、OOBE 预览都不出现；
+     * 2. **不删除**——仍原样保留在写入 `sysui_qs_tiles` 的参数列表里（与 `edit` 磁贴同一待遇），
+     *    否则一次编辑就会把它从系统配置里抹掉，用户回到海外 ROM 后磁贴就永久消失了。
+     */
+    val CHINA_MASKED_TILES: Set<String> = setOf("vowifi1", "vowifi2")
+
+    /**
+     * 当前设备下需要屏蔽展示的磁贴集合（仅大陆版小米非空）。
+     *
+     * 调试工具页的「模拟外版小米」开关经 [DeviceProfile.isXiaomiChinaEffective] 参与判定，
+     * 因此在大陆版机器上也能临时解除屏蔽来做验证。
+     *
+     * @param profile 设备能力快照；null（尚未初始化）时返回空集合，即不屏蔽
+     */
+    fun maskedTileValues(profile: DeviceProfile?): Set<String> {
+        if (profile == null) return emptySet()
+        return if (profile.isXiaomi && profile.isXiaomiChinaEffective) CHINA_MASKED_TILES else emptySet()
+    }
+
+    /**
+     * 单个磁贴当前是否应「屏蔽展示」（数据保留、UI 不显示）。见 [maskedTileValues]。
+     *
+     * @param value 磁贴 spec 值
+     * @param profile 设备能力快照；null 时一律不屏蔽
+     */
+    fun isMaskedForDisplay(value: String, profile: DeviceProfile?): Boolean {
+        return value in maskedTileValues(profile)
+    }
 
     /**
      * 获取当前设备可用的磁贴列表。

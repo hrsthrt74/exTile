@@ -151,7 +151,8 @@ fun DebugToolsScreen() {
     val profile = remember { DeviceProfile.from(context) }
 
     // 获取可用的系统磁贴（排除已添加的和第三方磁贴）
-    val availableTiles = remember(currentTiles, profile) {
+    // xiaomiChinaOverride 参与 key：切换「模拟外版小米」后要重算（vowifi1 / vowifi2 是否出现）
+    val availableTiles = remember(currentTiles, profile, TileCapabilityFlags.xiaomiChinaOverride) {
         TileCatalog.getAvailableTiles(profile).filter { it.value !in currentTiles && !it.value.startsWith("custom(") }
     }
 
@@ -635,6 +636,21 @@ fun DebugToolsScreen() {
                             checked = TileCapabilityFlags.coolingFanOverride ?: profile.hasCoolingFan,
                             onCheckedChange = { enabled ->
                                 TileCapabilityFlags.coolingFanOverride = enabled
+                            }
+                        )
+
+                        // 调试开关：模拟「非大陆版小米系统」。
+                        // 大陆版小米会屏蔽外版专属磁贴（vowifi1 / vowifi2，见 TileCatalog.CHINA_MASKED_TILES），
+                        // 打开本开关即把 isXiaomiChina 覆盖为 false，让这两枚磁贴在编辑页/添加磁贴列表中出现，
+                        // 便于在大陆版机器上验证它们的可见性、添加与写入流程。
+                        // 关闭时恢复真实检测值（override = null），不改变任何持久化数据。
+                        SwitchPreference(
+                            title = stringResource(R.string.debug_simulate_non_china_miui),
+                            summary = stringResource(R.string.debug_simulate_non_china_miui_summary),
+                            // 只在「被强制为外版」时显示开启；真实外版设备上开关仍为关（它是模拟开关，不是状态镜像）
+                            checked = TileCapabilityFlags.xiaomiChinaOverride == false,
+                            onCheckedChange = { enabled ->
+                                TileCapabilityFlags.xiaomiChinaOverride = if (enabled) false else null
                             }
                         )
                     }

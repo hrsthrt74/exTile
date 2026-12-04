@@ -18,6 +18,18 @@ data class DeviceProfile(
     /** 是否为小米系系统（MIUI / HyperOS） */
     val isXiaomi: Boolean,
     /**
+     * 是否为小米系系统的**中国大陆版**（MIUI / HyperOS 且系统区域明确为 CN）。
+     *
+     * 判定依据：[DeviceOs.isMiuiByChina] / [DeviceOs.isHyperOsByChina]，库内部读取
+     * `ro.miui.build.region`、`ro.miui.region`、`ro.vendor.miui.region` 三个系统属性，
+     * 任一等于 "CN" 才算大陆版。注意：
+     * - HyperOS 设备上 [DeviceOs.isMiui] 恒为 false（库内部系统类型是单值），故两者必须取「或」；
+     * - 印度版 / 俄版 / 欧版等非「global」区域的机型，库的 `...ByGlobal()` 也返回 false，
+     *   因此这里只保存「是否大陆版」，非大陆版一律用 `!isXiaomiChina` 推导，不要依赖 ByGlobal。
+     * - region 属性读不到时返回 false（按非大陆版处理）。
+     */
+    val isXiaomiChina: Boolean,
+    /**
      * 是否为类原生 AOSP 系统（非厂商定制 ROM，如 Pixel 原版 Android、LineageOS、GSI 等）。
      * 判定依据：[DeviceOs.getOsName()] 在厂商定制系统上返回非空系统名（如 "HyperOS" / "MIUI"），
      * 而在类原生 AOSP 系统上返回空字符串，因此空串即视为 AOSP。
@@ -60,6 +72,15 @@ data class DeviceProfile(
         get() = !isXiaomi && !isAosp
 
     /**
+     * 实际生效的「是否大陆版小米」：调试覆盖优先于设备真实检测值（同 [satisfies] 的取值口径）。
+     *
+     * [TileCapabilityFlags.xiaomiChinaOverride] 为 null 时跟随 [isXiaomiChina]；
+     * 调试工具页的「模拟外版小米」开关把它置为 false，用于在大陆版机器上验证外版专属磁贴。
+     */
+    val isXiaomiChinaEffective: Boolean
+        get() = TileCapabilityFlags.xiaomiChinaOverride ?: isXiaomiChina
+
+    /**
      * 求值器：判断设备是否满足一组磁贴需求（AND 语义）。
      * 空需求集合 = 所有设备可用。
      *
@@ -74,6 +95,7 @@ data class DeviceProfile(
         return requirements.all { requirement ->
             when (requirement) {
                 TileRequirement.XIAOMI_ONLY -> isXiaomi
+                TileRequirement.XIAOMI_NON_CHINA_ONLY -> isXiaomi && !isXiaomiChinaEffective
                 TileRequirement.AOSP_ONLY -> !isXiaomi
                 TileRequirement.TABLET_ONLY -> isTablet
                 TileRequirement.MAX_SDK_36 -> sdkInt < 37
@@ -120,6 +142,9 @@ data class DeviceProfile(
                 val appContext = context.applicationContext
                 val profile = DeviceProfile(
                     isXiaomi = DeviceOs.isMiui() || DeviceOs.isHyperOs(),
+                    // 大陆版小米：MIUI 与 HyperOS 分别判断后取「或」——HyperOS 设备的
+                    // DeviceOs 内部系统类型是单值，isMiui() 恒为 false，只查其中一个会漏判
+                    isXiaomiChina = DeviceOs.isMiuiByChina() || DeviceOs.isHyperOsByChina(),
                     // 类原生 AOSP：DeviceOs.getOsName() 返回空字符串；
                     // 与 isXiaomi 互补，任何厂商定制系统（MIUI/HyperOS/ColorOS/OneUI 等）都会返回非空系统名
                     isAosp = DeviceOs.getOsName().isEmpty(),

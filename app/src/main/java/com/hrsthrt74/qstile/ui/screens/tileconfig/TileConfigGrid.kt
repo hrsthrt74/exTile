@@ -347,10 +347,11 @@ private fun CreativeGridLayer(
     Column(modifier = Modifier.fillMaxSize()) {
         // 从 ViewModel 获取派生状态。
         // 镜像层（切层动画中正在淡出的旧层）改用该层自己的快照重算，逻辑与 ViewModel 的
-        // gridTiles 完全一致（过滤固定磁贴与 edit）；创造模式恒无「框内」区域，
+        // gridTiles 完全一致（过滤固定磁贴、edit 与当前设备屏蔽展示的磁贴）；创造模式恒无「框内」区域，
         // 所以 inner 系列直接为空，不需要再走一遍 ViewModel 的派生。
         val gridTiles = if (mirror != null) {
-            mirror.tiles.filter { it !in viewModel.fixedTileValues && it != "edit" }
+            val masked = TileCatalog.maskedTileValues(viewModel.profile)
+            mirror.tiles.filter { it !in viewModel.fixedTileValues && it != "edit" && it !in masked }
         } else {
             viewModel.gridTiles
         }

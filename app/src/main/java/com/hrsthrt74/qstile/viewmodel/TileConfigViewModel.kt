@@ -142,11 +142,17 @@ class TileConfigViewModel : ViewModel() {
 
     // ==================== 派生状态 ====================
 
-    /** 单一数据源（过滤固定卡片和 edit），含 exTile；创造模式下取当前编辑层 */
+    /**
+     * 单一数据源（过滤固定卡片、`edit` 与当前设备「屏蔽展示」的磁贴），含 exTile；创造模式下取当前编辑层。
+     *
+     * 屏蔽项（见 [TileCatalog.maskedTileValues]，如大陆版小米上的 vowifi1 / vowifi2）只是**不展示**，
+     * 数据仍保留在配置里，保存时由 [restoreMaskedTiles] 按原位补回——与 `edit` 同一待遇。
+     */
     val gridTiles: List<String>
         get() {
             val source = if (isCreativeMode) editingLayerConfig.tiles else config.expandedTiles
-            return source.filter { it !in fixedTileValues && it != "edit" }
+            val masked = TileCatalog.maskedTileValues(_profile)
+            return source.filter { it !in fixedTileValues && it != "edit" && it !in masked }
         }
 
     /** exTile 在 gridTiles 中的索引 */
@@ -312,16 +318,22 @@ class TileConfigViewModel : ViewModel() {
      */
     fun updateGridTiles(newGridTiles: List<String>, context: Context) {
         val isXiaomi = _profile?.isXiaomi ?: false
+        // 编辑网格里看不到「屏蔽展示」的磁贴（大陆版小米上的 vowifi1 / vowifi2），
+        // 但它们在系统配置里可能真实存在，必须先按原位补回，否则一次拖拽就会把它们从
+        // sysui_qs_tiles 里抹掉（与 edit 被特殊保留同理）。
+        val restoredFromExpanded = restoreMaskedTiles(config.expandedTiles, newGridTiles)
 
         if (creativeConfig.enabled) {
             // 兜底：任何路径都不允许层里失去**当前变体**的 exTile（它是唯一的切层入口）。
             // 注意不能用 isAnyExTileSpec：另一个 Release/Debug 变体的磁贴属于另一个应用、
             // 另一份 DataStore，点它不会切本应用的层，只应被当作普通磁贴（可删）。
-            val safe = if (newGridTiles.any { CustomTileUtils.isExTileSpec(it) }) {
-                newGridTiles
+            val safe = if (restoredFromExpanded.any { CustomTileUtils.isExTileSpec(it) }) {
+                restoredFromExpanded
             } else {
-                ConfigRepository.ensureExTile(newGridTiles)
+                ConfigRepository.ensureExTile(restoredFromExpanded)
             }
+            // 层是「完整列表」，屏蔽项要按该层自己的原始顺序补回（不能借用普通模式的 expanded）
+            val safeWithMasked = restoreMaskedTiles(editingLayerConfig.tiles, safe)
             // 重新拼装完整列表。gridTiles 已滤掉固定磁贴与 "edit"，这里按该层原有的结构补回：
             // - 小米设备：固定磁贴必须在最前、edit 在最后（系统约定，FixedTilesRow 也按此渲染）；
             // - 非小米设备：不强制 edit，但该层原本带 edit 时必须保留——层是「完整列表」，
@@ -329,7 +341,7 @@ class TileConfigViewModel : ViewModel() {
             val hadEdit = editingLayerConfig.tiles.contains("edit")
             val full = buildList {
                 if (isXiaomi) addAll(fixedTileValues)
-                addAll(safe)
+                addAll(safeWithMasked)
                 if (isXiaomi || hadEdit) add("edit")
             }
             // 内存态先同步（与普通模式的 updateConfig 一致），再写 DataStore。
@@ -344,11 +356,43 @@ class TileConfigViewModel : ViewModel() {
         }
 
         // 规范化比较：避免 debug 变体或旧版相对类名 spec 导致锚点定位失败
-        val exTileIdx = newGridTiles.indexOfFirst { CustomTileUtils.isExTileSpec(it) }
-        val outerTiles = if (exTileIdx >= 0) newGridTiles.take(exTileIdx + 1) else newGridTiles
-        val expanded = if (isXiaomi) fixedTileValues + newGridTiles + listOf("edit") else newGridTiles
-        val collapsed = if (isXiaomi) fixedTileValues + outerTiles + listOf("edit") else outerTiles
+        val exTileIdx = restoredFromExpanded.indexOfFirst { CustomTileUtils.isExTileSpec(it) }
+        val outerTiles = if (exTileIdx >= 0) restoredFromExpanded.take(exTileIdx + 1) else restoredFromExpanded
+        val expanded = if (isXiaomi) fixedTileValues + restoredFromExpanded + listOf("edit")
+                       else restoredFromExpanded
+        // 收起列表由 outerTiles 派生，屏蔽项若只存在于原 collapsed（不在 expanded）会被漏掉，
+        // 因此再按原收起配置补一次（restoreMaskedTiles 幂等，已存在的不会重复插入）
+        val collapsedRaw = if (isXiaomi) fixedTileValues + outerTiles + listOf("edit") else outerTiles
+        val collapsed = restoreMaskedTiles(config.collapsedTiles, collapsedRaw)
         updateConfig(config.copy(expandedTiles = expanded, collapsedTiles = collapsed), context)
+    }
+
+    /**
+     * 把「屏蔽展示」的磁贴按原列表中的位置补回编辑结果。
+     *
+     * 背景：大陆版小米上 vowifi1 / vowifi2 属于「不展示但必须保留」的磁贴（见
+     * [TileCatalog.CHINA_MASKED_TILES]），它们被 [gridTiles] 过滤掉、不会出现在编辑网格里，
+     * 用户在网格上做的任何操作（拖拽 / 删除 / 添加）产出的列表都不含它们。
+     * 若直接落库，下一次写 `sysui_qs_tiles` 就会把它们从系统配置里删掉——所以在保存前补回。
+     *
+     * 位置策略：按 [original] 中的索引插回（越界时收敛到末尾），只做近似还原——
+     * 这些磁贴对用户不可见，位置是否精确无关紧要，关键是**不能被删除**。
+     * 幂等：目标列表里已存在同名项时不重复插入。
+     *
+     * @param original 原始列表（用于定位被屏蔽项及其大致位置）
+     * @param edited 用户在界面上编辑后的列表
+     * @return 补回屏蔽项后的列表
+     */
+    private fun restoreMaskedTiles(original: List<String>, edited: List<String>): List<String> {
+        val masked = TileCatalog.maskedTileValues(_profile)
+        if (masked.isEmpty()) return edited
+        val result = edited.toMutableList()
+        original.forEachIndexed { index, value ->
+            if (value in masked && value !in result) {
+                result.add(index.coerceIn(0, result.size), value)
+            }
+        }
+        return result
     }
 
     /**

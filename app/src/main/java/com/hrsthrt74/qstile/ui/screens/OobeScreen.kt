@@ -1369,12 +1369,16 @@ private fun ImportPreviewCard(
     // UI 层过滤：小米设备的系统磁贴列表末尾自带「edit」磁贴，导入时收起配置末尾也会补回 edit
     // （数据配置保持原样，保证收起时仍有编辑入口，此处不改动 result 中的任何数据），
     // 但预览卡片不需要展示它，也与保留/收纳计数无关——仅在展示层排除，与 TileConfigViewModel 的派生逻辑一致。
-    // 保留组 = 收起配置去掉 edit；收纳组 = 展开配置去掉保留部分后同样去掉 edit，
+    // 同理，大陆版小米上「屏蔽展示」的磁贴（vowifi1 / vowifi2，见 TileCatalog.CHINA_MASKED_TILES）
+    // 也只在展示层排除：它们仍留在导入结果与写入系统的那份参数列表里，不会因为一次 OOBE 被删掉。
+    // 保留组 = 收起配置去掉 edit 与屏蔽项；收纳组 = 展开配置去掉保留部分后同样去掉 edit 与屏蔽项，
     // 两组计数均基于过滤后的列表，保证数字与展示的磁贴一致
-    val keepTiles = result.collapsedTiles.filter { it != "edit" }
+    val keepTiles = result.collapsedTiles.filter {
+        it != "edit" && !TileCatalog.isMaskedForDisplay(it, profile)
+    }
     val hiddenTiles = result.expandedTiles
         .filter { it !in result.collapsedTiles }
-        .filter { it != "edit" }
+        .filter { it != "edit" && !TileCatalog.isMaskedForDisplay(it, profile) }
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         colors = CardDefaults.defaultColors(

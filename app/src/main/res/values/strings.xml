@@ -437,6 +437,8 @@
     <string name="debug_satellite_summary">Simulate satellite support (controls the visibility of the satellite tile)</string>
     <string name="debug_cooling_fan">Cooling fan capability</string>
     <string name="debug_cooling_fan_summary">Simulate cooling fan support (controls the visibility of the cooling fan tile)</string>
+    <string name="debug_simulate_non_china_miui">Simulate non-China MIUI</string>
+    <string name="debug_simulate_non_china_miui_summary">Treat this device as an overseas MIUI / HyperOS build, showing the VoWiFi tiles (vowifi1 / vowifi2) that China ROMs hide</string>
     <!-- Toast -->
     <string name="debug_cannot_get_tiles_toast">Failed to get current tile list</string>
     <string name="debug_added_toast">Added %1$s</string>

@@ -17,6 +17,15 @@ sealed interface TileRequirement {
     /** 仅小米系系统（MIUI / HyperOS）可用 */
     data object XIAOMI_ONLY : TileRequirement
 
+    /**
+     * 仅**非中国大陆版**的小米系系统可用（即海外版 MIUI / HyperOS）。
+     *
+     * 判定见 [DeviceProfile.isXiaomiChinaEffective]：region 属性为 CN 的大陆版不满足，
+     * 其余小米机型（global / 印度 / 俄版 / 欧版等）满足。
+     * 典型用途是仅外版系统才有的磁贴（如 vowifi1 / vowifi2）。
+     */
+    data object XIAOMI_NON_CHINA_ONLY : TileRequirement
+
     /** 仅原生 Android（非小米系）可用 */
     data object AOSP_ONLY : TileRequirement
 

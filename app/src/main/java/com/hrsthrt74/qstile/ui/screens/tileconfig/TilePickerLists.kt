@@ -123,6 +123,7 @@ internal fun SystemTilePicker(
     val capabilityKey = listOf(
         TileCapabilityFlags.satelliteOverride,
         TileCapabilityFlags.coolingFanOverride,
+        TileCapabilityFlags.xiaomiChinaOverride,
         TileCapabilityFlags.propOverrides.toMap(),
         TileCapabilityFlags.featureOverrides.toMap(),
         TileCapabilityFlags.showUnavailableTiles,

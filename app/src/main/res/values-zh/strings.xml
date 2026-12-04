@@ -440,6 +440,8 @@
     <string name="debug_satellite_summary">模拟设备是否支持卫星通讯（控制「卫星通信」磁贴可见性）</string>
     <string name="debug_cooling_fan">散热风扇能力</string>
     <string name="debug_cooling_fan_summary">模拟设备是否带散热风扇（控制「散热风扇」磁贴可见性）</string>
+    <string name="debug_simulate_non_china_miui">模拟外版小米系统</string>
+    <string name="debug_simulate_non_china_miui_summary">把本机当作海外版 MIUI / HyperOS 处理，显示大陆版被屏蔽的 VoWiFi 磁贴（vowifi1 / vowifi2）</string>
     <!-- Toast -->
     <string name="debug_cannot_get_tiles_toast">无法获取当前磁贴列表</string>
     <string name="debug_added_toast">已添加 %1$s</string>

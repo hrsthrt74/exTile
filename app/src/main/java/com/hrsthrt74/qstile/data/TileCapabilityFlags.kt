@@ -25,6 +25,15 @@ object TileCapabilityFlags {
     var coolingFanOverride by mutableStateOf<Boolean?>(null)
 
     /**
+     * 「小米系统是否中国大陆版」覆盖开关（null = 不覆盖，跟随 [DeviceProfile.isXiaomiChina]）。
+     *
+     * 调试工具页的「模拟外版小米」开关把它置为 **false**：大陆版机器上可借此验证
+     * 外版专属磁贴（vowifi1 / vowifi2）的可见性与添加流程，不必真备一台海外版设备。
+     * 值为 true 时表示强制按大陆版处理（会走屏蔽逻辑），一般用不到，保留语义完整性。
+     */
+    var xiaomiChinaOverride by mutableStateOf<Boolean?>(null)
+
+    /**
      * prop 门控能力覆盖表：key 为系统属性名（见 [TileRequirement.PROP_*]），value 为强制模拟值。
      * 仅存「已覆盖」的 key；未覆盖时回退到设备真实 prop 读取值（[DeviceProfile.gatedProps]）。
      * 使用 SnapshotStateMap，遍历/读取时会被 Compose 订阅，改动触发依赖方重组。
