@@ -30,13 +30,16 @@ import com.hrsthrt74.qstile.BuildConfig
 import com.hrsthrt74.qstile.DebugToolsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.ui.AppTopBar
 import com.hrsthrt74.qstile.ui.LocalIsWideScreen
 import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.awaitStartupFrames
 import com.hrsthrt74.qstile.ui.components.DonateSheet
 import com.hrsthrt74.qstile.ui.components.CreativeIntroSheet
+import com.hrsthrt74.qstile.ui.components.PermissionRequiredDialog
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
+import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
@@ -145,6 +148,9 @@ fun SettingsScreen() {
     val importJsonDialogState = rememberDialogState()
     // 本地备份条目的恢复确认框状态（覆盖式恢复不可撤销，点条目先确认）
     val restoreBackupDialogState = rememberDialogState()
+    // 「需要权限」弹窗状态：创造模式开关、从系统导入、恢复备份等特权操作失败且当前
+    // 没有任何可用通道（WRITE_SECURE_SETTINGS / Shizuku / Root）时统一弹它
+    val permissionRequiredState = rememberPermissionRequiredState()
     // Toast 文案在 Composable 上下文预解析,避免 launcher 回调/协程/onClick 内
     // context.getString 触发「非配置感知」lint 错误(LocalContextGetResourceValueCall)。
     // 注意:必须声明在下方 launchers 之前(Kotlin 先声明后使用)。
@@ -172,6 +178,22 @@ fun SettingsScreen() {
      * 文件导入入口由下面的 `openFileLauncher` 直接调用。
      */
     fun showRestoreResult(result: SettingsViewModel.RestoreResult) {
+        // 创造模式布局没写进系统、且当前一条特权通道都没有 → 用「需要权限」弹窗替代 Toast。
+        // 重试只补做「把已落库的配置应用到系统」这一步，不会重新写一遍备份数据。
+        if (result == SettingsViewModel.RestoreResult.CreativeApplyFailed &&
+            !Privilege.hasAnyChannel(context)
+        ) {
+            permissionRequiredState.show {
+                val applied = viewModel.retryRestoreLayout(context)
+                if (applied) {
+                    // 与正常恢复成功同一句提示：用户看到的结果应当一致
+                    Toast.makeText(context, restoredToast, Toast.LENGTH_SHORT).show()
+                }
+                applied
+            }
+            return
+        }
+
         val message = when (result) {
             SettingsViewModel.RestoreResult.Success -> restoredToast
             SettingsViewModel.RestoreResult.InvalidFormat -> invalidFormatToast
@@ -339,6 +361,7 @@ fun SettingsScreen() {
                             importDialogState = importDialogState,
                             creativeIntroSheetState = creativeIntroSheetState,
                             backdrop = backdrop,
+                            onPermissionRequired = permissionRequiredState::show,
                         )
                     }
 
@@ -407,7 +430,11 @@ fun SettingsScreen() {
         state = importDialogState,
         viewModel = viewModel,
         scope = scope,
+        onPermissionRequired = permissionRequiredState::show,
     )
+
+    // ---- 「需要权限」弹窗（创造模式 / 导入 / 恢复备份共用同一个实例） ----
+    PermissionRequiredDialog(state = permissionRequiredState)
 
     // ---- 删除备份确认 Dialog ----
     DeleteBackupDialog(

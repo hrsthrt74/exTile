@@ -22,6 +22,9 @@ import com.hrsthrt74.qstile.ui.components.DialogState
  *        否则「清除配置」看起来像会把两套布局一起清掉。
  * @param onClearConfirm 确认清除配置（调用方负责清空并持久化）
  * @param onImportConfirm 确认从系统导入（调用方负责读取系统列表并给出 Toast 提示）
+ * @param onImportDismissed 「从系统导入」对话框关闭动画结束后的回调。
+ *        调用方用它把「导入失败要不要弹权限弹窗」的判断拖到弹窗真正关完之后，
+ *        避免两个对话框叠在一起
  */
 @Composable
 fun TileConfigDialogs(
@@ -30,6 +33,7 @@ fun TileConfigDialogs(
     creativeLayer: Int? = null,
     onClearConfirm: () -> Unit,
     onImportConfirm: () -> Unit,
+    onImportDismissed: () -> Unit = {},
 ) {
     AppDialog(
         state = clearState,
@@ -54,6 +58,7 @@ fun TileConfigDialogs(
             stringResource(R.string.settings_import_system_dialog_summary)
         },
         confirmText = stringResource(R.string.common_confirm),
-        onConfirm = onImportConfirm
+        onConfirm = onImportConfirm,
+        onDismissed = onImportDismissed,
     )
 }

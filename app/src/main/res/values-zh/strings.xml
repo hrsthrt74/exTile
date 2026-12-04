@@ -34,19 +34,13 @@
     <string name="perm_granted_title">已获得权限</string>
     <string name="perm_denied_title">未获得必须权限</string>
     <string name="perm_checking_hint">请稍候</string>
-    <string name="perm_granted_desc">WRITE_SECURE_SETTINGS 已授权，磁贴切换可用</string>
+    <string name="perm_granted_desc">可正常使用应用功能</string>
+    <!-- 未授权时的统一引导文案（动作区固定三行：Shizuku 授权 / Root 授权 / 使用 adb 手动授权） -->
+    <string name="perm_use_shizuku_or_root">请使用 Shizuku 或 Root 授权</string>
     <string name="perm_root_grant">Root 授权</string>
     <string name="perm_root_unavailable_toast">未检测到 Root 权限</string>
-    <string name="perm_shizuku_not_installed_desc">未安装 Shizuku，可安装后自动授权，或使用 adb 手动授权</string>
-    <string name="perm_shizuku_not_running_desc">Shizuku 未运行，请先启动它</string>
-    <string name="perm_shizuku_not_granted_desc">需要授予 Shizuku 权限以自动授权</string>
-    <string name="perm_needs_pm_grant_desc">Shizuku 已就绪，可一键自动授权</string>
-    <string name="perm_grant_failed_desc">自动授权失败，请重试或使用 adb 手动授权</string>
-    <string name="perm_install_shizuku">安装 Shizuku</string>
-    <string name="perm_launch_shizuku">启动 Shizuku</string>
-    <string name="perm_grant_shizuku">授予 Shizuku 权限</string>
-    <string name="perm_auto_grant">自动授权</string>
-    <string name="perm_retry_grant">重试授权</string>
+    <!-- 动作行文案：一行自适应（拉起 Shizuku / 请求授权 / 执行 pm grant），所以文案保持中性 -->
+    <string name="perm_auto_grant">Shizuku 授权</string>
     <string name="perm_adb_button">使用 adb 手动授权</string>
     <string name="perm_adb_title">adb 手动授权</string>
     <string name="perm_adb_summary">不使用 Shizuku 时，可通过以下命令手动授予 WRITE_SECURE_SETTINGS 权限：</string>
@@ -55,6 +49,15 @@
     <string name="perm_shizuku_denied_toast">Shizuku 授权被拒绝</string>
     <string name="perm_ws_granted_toast">WRITE_SECURE_SETTINGS 权限已授予</string>
     <string name="perm_grant_failed_toast">权限授予失败，请重试或使用 adb 手动授权</string>
+
+    <!-- ===== 「需要权限」弹窗 perm_required_ ===== -->
+    <!-- 主动调用特权通道（Shizuku / Root）失败、且当前没有任何可用通道时弹出的统一提示 -->
+    <string name="perm_required_title">需要权限</string>
+    <string name="perm_required_summary">当前未检测到 Shizuku 或 Root 权限。\n需要权限以继续操作。</string>
+    <string name="perm_required_open_shizuku">打开 Shizuku</string>
+    <string name="perm_required_retry">重试</string>
+    <string name="perm_required_retrying">正在重试…</string>
+    <string name="perm_required_retry_failed_toast">仍未获得权限，请先完成授权</string>
 
     <!-- ===== OOBE 引导 oobe_ ===== -->
     <!-- P0 欢迎页 -->
@@ -410,6 +413,8 @@
     <string name="debug_capability">能力开关（调试）</string>
     <!-- 打开「新特性导览」Sheet（仅调试页提供，用于随时预览版式） -->
     <string name="debug_open_whats_new">新特性导览</string>
+    <!-- 手动弹出「需要权限」弹窗：用于预览版式与「重试失败不关闭」的交互 -->
+    <string name="debug_show_permission_dialog">需要权限弹窗</string>
     <!-- 重置「已看过导览」记录：清掉后重启应用会自动弹出导览，便于验证升级弹窗 -->
     <string name="debug_reset_whats_new">重置导览已读</string>
     <string name="debug_reset_whats_new_toast">已清除，重启应用后会再次弹出导览</string>

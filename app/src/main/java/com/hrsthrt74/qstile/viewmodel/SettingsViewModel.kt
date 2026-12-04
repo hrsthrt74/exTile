@@ -143,6 +143,14 @@ class SettingsViewModel : ViewModel() {
      */
     var backupRestoreTab by mutableIntStateOf(0)
 
+    /**
+     * 恢复备份失败时留下的「待应用布局」（见 [retryRestoreLayout]）。
+     *
+     * 不用 Compose 状态：它只服务于「需要权限」弹窗的一次重试，界面不需要跟着重组。
+     * 为 null 表示当前没有可重试的恢复操作。
+     */
+    private var pendingRestoreLayout: PendingRestoreLayout? = null
+
     // ==================== UI 状态 ====================
 
     /** 当前展开的设置分类 */
@@ -194,20 +202,44 @@ class SettingsViewModel : ViewModel() {
      *
      * 开关**不做乐观翻转**：状态只在系统写入成功后才变，因为这两个动作都有系统副作用
      * （开启 = 把层 1 写进 sysui_qs_tiles；关闭 = 把普通布局写回去）。写入失败时开关保持原位，
-     * 由调用方弹 Toast 说明原因，避免出现「界面说开了、系统没变」的错位。
+     * 由调用方弹提示说明原因，避免出现「界面说开了、系统没变」的错位。
+     *
+     * 真正的实现在 [applyCreativeMode]（挂起版本）：失败后「需要权限」弹窗的重试要
+     * 直接拿到结果才知道能不能关闭弹窗，回调式 API 做不到这一点。
      *
      * @param enabled 目标状态
-     * @param onResult 结果回调（调用方据此弹对应文案的 Toast）
+     * @param onResult 结果回调（调用方据此弹对应文案的提示）；忙碌中会被跳过
      */
     fun setCreativeMode(
         context: Context,
         enabled: Boolean,
         onResult: (ConfigRepository.CreativeModeResult) -> Unit,
     ) {
-        if (creativeModeBusy) return
-        creativeModeBusy = true
         viewModelScope.launch {
-            val result = if (enabled) {
+            applyCreativeMode(context, enabled)?.let(onResult)
+        }
+    }
+
+    /**
+     * 开启 / 关闭创造模式的挂起版本（供普通开关与「需要权限」弹窗的重试共用）。
+     *
+     * 与 [setCreativeMode] 的区别只有「怎么把结果交出去」：这里直接 return，
+     * 调用方（重试协程）能同步判断成功与否，从而决定是否关闭弹窗。
+     *
+     * @param enabled 目标状态
+     * @return 操作结果；**null 表示上一次操作还没结束**（[creativeModeBusy] 为 true），
+     *   此时不做任何事，调用方按失败处理即可（实际几乎不可能触发：
+     *   弹窗只在开关操作结束后才会出现）
+     */
+    suspend fun applyCreativeMode(
+        context: Context,
+        enabled: Boolean,
+    ): ConfigRepository.CreativeModeResult? {
+        // 并发保护：连续点击开关 / 重试连点时只放行第一个，避免并发写 sysui_qs_tiles
+        if (creativeModeBusy) return null
+        creativeModeBusy = true
+        val result = try {
+            if (enabled) {
                 ConfigRepository.enterCreativeMode(context).also { r ->
                     if (r == ConfigRepository.CreativeModeResult.Success) {
                         creativeModeEnabled = true
@@ -224,9 +256,10 @@ class SettingsViewModel : ViewModel() {
                     ConfigRepository.CreativeModeResult.WriteFailed
                 }
             }
+        } finally {
             creativeModeBusy = false
-            onResult(result)
         }
+        return result
     }
 
     /**
@@ -367,6 +400,8 @@ class SettingsViewModel : ViewModel() {
      * 避免出现「界面说开了、系统没变」的错位。
      */
     private suspend fun applyBackup(context: Context, snapshot: BackupSnapshot): RestoreResult {
+        // 每次恢复都先清掉上一次残留的「待应用布局」：只有这一次失败才会重新登记
+        pendingRestoreLayout = null
         // 1. 普通配置先落库
         ConfigRepository.saveExpandedTiles(context, snapshot.config.expandedTiles)
         ConfigRepository.saveCollapsedTiles(context, snapshot.config.collapsedTiles)
@@ -406,7 +441,11 @@ class SettingsViewModel : ViewModel() {
             ConfigRepository.applyNormalLayout(context)
         }
         if (!applied) {
-            // 层数据已在 DataStore 里，只是没能切系统；enabled 保持原值不翻转
+            // 层数据已在 DataStore 里，只是没能切系统；enabled 保持原值不翻转。
+            // 记下「本来要应用的配置 + 恢复前的开关值」，供「需要权限」弹窗的重试使用：
+            // 此时 creativeConfig 里存的还是「落库用的 staged（enabled=wasEnabled）」，
+            // 拿它重试会把开关算错，必须用备份里那份完整配置。
+            pendingRestoreLayout = PendingRestoreLayout(target = creative, wasEnabled = wasEnabled)
             return RestoreResult.CreativeApplyFailed
         }
 
@@ -416,6 +455,46 @@ class SettingsViewModel : ViewModel() {
         creativeConfig = creative
         refreshSystemTiles(context)
         return RestoreResult.Success
+    }
+
+    /**
+     * 恢复备份时「配置已落库、但系统布局没写进去」留下的待应用布局。
+     *
+     * @property target 备份里那份完整的创造模式配置（含目标 enabled）
+     * @property wasEnabled 恢复前系统里创造模式的开关值，用于判断成功后是否需要翻转开关
+     */
+    private data class PendingRestoreLayout(
+        val target: CreativeConfig,
+        val wasEnabled: Boolean,
+    )
+
+    /**
+     * 重试「恢复备份」的系统布局写入（供「需要权限」弹窗调用）。
+     *
+     * 为什么不重新走一遍恢复：备份 JSON 可能来自文件、本地备份或剪贴板，重试时不一定还拿着原文；
+     * 而层数据在失败时**已经**写进 DataStore 了，缺的只是把布局应用到系统这一步。
+     * 所以这里只补做「应用 + 收尾」，数据不会再被写第二遍。
+     *
+     * @return 是否写入成功；true 时开关状态、内存配置与系统快照都已同步完毕
+     */
+    suspend fun retryRestoreLayout(context: Context): Boolean {
+        val pending = pendingRestoreLayout ?: return false
+        val target = pending.target
+        val applied = if (target.enabled) {
+            ConfigRepository.applyCreativeLayer(context, target.layer(target.activeLayer))
+        } else {
+            ConfigRepository.applyNormalLayout(context)
+        }
+        if (!applied) return false
+
+        // 与 [applyBackup] 成功分支完全一致：写成功后才翻转开关，再同步内存与系统快照
+        if (target.enabled != pending.wasEnabled) {
+            ConfigRepository.saveCreativeEnabled(context, target.enabled)
+        }
+        creativeConfig = target
+        refreshSystemTiles(context)
+        pendingRestoreLayout = null
+        return true
     }
 
     /** 刷新系统磁贴列表快照（恢复 / 切层后系统内容已变） */

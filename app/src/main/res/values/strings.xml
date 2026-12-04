@@ -34,19 +34,13 @@
     <string name="perm_granted_title">Permission granted</string>
     <string name="perm_denied_title">Required permission not granted</string>
     <string name="perm_checking_hint">Please wait</string>
-    <string name="perm_granted_desc">WRITE_SECURE_SETTINGS granted. Tile switching is ready to use.</string>
+    <string name="perm_granted_desc">App features are ready to use</string>
+    <!-- 未授权时的统一引导文案（动作区固定三行：Shizuku 授权 / Root 授权 / 使用 adb 手动授权） -->
+    <string name="perm_use_shizuku_or_root">Authorize with Shizuku or Root</string>
     <string name="perm_root_grant">Grant via Root</string>
     <string name="perm_root_unavailable_toast">Root access not detected</string>
-    <string name="perm_shizuku_not_installed_desc">Shizuku is not installed. Install it to grant automatically, or use adb to grant manually.</string>
-    <string name="perm_shizuku_not_running_desc">Shizuku is not running. Please start it first.</string>
-    <string name="perm_shizuku_not_granted_desc">Shizuku permission is required for automatic granting.</string>
-    <string name="perm_needs_pm_grant_desc">Shizuku is ready. Grant with one tap.</string>
-    <string name="perm_grant_failed_desc">Automatic granting failed. Retry or use adb to grant manually.</string>
-    <string name="perm_install_shizuku">Install Shizuku</string>
-    <string name="perm_launch_shizuku">Launch Shizuku</string>
-    <string name="perm_grant_shizuku">Grant Shizuku permission</string>
-    <string name="perm_auto_grant">Grant automatically</string>
-    <string name="perm_retry_grant">Retry authorization</string>
+    <!-- 动作行文案：一行自适应（拉起 Shizuku / 请求授权 / 执行 pm grant），所以文案保持中性 -->
+    <string name="perm_auto_grant">Shizuku authorization</string>
     <string name="perm_adb_button">Grant manually via adb</string>
     <string name="perm_adb_title">Manual grant via adb</string>
     <string name="perm_adb_summary">If you don\'t use Shizuku, grant WRITE_SECURE_SETTINGS manually with the following command:</string>
@@ -55,6 +49,14 @@
     <string name="perm_shizuku_denied_toast">Shizuku authorization denied</string>
     <string name="perm_ws_granted_toast">WRITE_SECURE_SETTINGS granted</string>
     <string name="perm_grant_failed_toast">Failed to grant. Retry or use adb to grant manually.</string>
+
+    <!-- ===== "Permission required" dialog perm_required_ ===== -->
+    <string name="perm_required_title">Permission required</string>
+    <string name="perm_required_summary">Shizuku or Root access was not detected.\nPermission is required to continue.</string>
+    <string name="perm_required_open_shizuku">Open Shizuku</string>
+    <string name="perm_required_retry">Retry</string>
+    <string name="perm_required_retrying">Retrying…</string>
+    <string name="perm_required_retry_failed_toast">Permission still not granted. Please authorize first.</string>
 
     <!-- ===== OOBE 引导 oobe_ ===== -->
     <!-- P0 欢迎页 -->
@@ -407,6 +409,8 @@
     <string name="debug_capability">Capability toggles (debug)</string>
     <!-- 打开「新特性导览」Sheet（仅调试页提供，用于随时预览版式） -->
     <string name="debug_open_whats_new">New features tour</string>
+    <!-- 手动弹出「需要权限」弹窗：用于预览版式与「重试失败不关闭」的交互 -->
+    <string name="debug_show_permission_dialog">Permission required dialog</string>
     <!-- 重置「已看过导览」记录：清掉后重启应用会自动弹出导览，便于验证升级弹窗 -->
     <string name="debug_reset_whats_new">Reset tour seen flag</string>
     <string name="debug_reset_whats_new_toast">Tour flag cleared, restart the app to see it again</string>

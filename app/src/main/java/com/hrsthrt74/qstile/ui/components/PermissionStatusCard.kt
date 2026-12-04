@@ -22,13 +22,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.shizuku.ShizukuHelper
-import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -36,29 +37,35 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 /**
  * 权限状态卡片组件（主页与 OOBE 共用）。
  *
- * 按 WRITE_SECURE_SETTINGS 权限状态机展示：状态图标 + 标题 + 引导文案 + 按状态显示的主操作按钮，
- * 是 [PermissionStatus] 各分支的通用引导 UI。设计原则：Shizuku 是可选权限，仅用于首次/失效时
- * 自动授权；未安装 Shizuku 时可使用 adb 手动授权兜底。
+ * 结构：状态区（图标 + 标题 + 一句引导文案）+ 动作区（未授权时展开的若干 [ArrowPreference] 动作行）。
+ * 设计原则：Shizuku 是可选权限，仅用于首次/失效时自动授权；不用 Shizuku 时可走 Root 或 adb 手动授权。
+ *
+ * 动作区固定三行，按「Shizuku → Root → adb」排列：
+ * - **Shizuku 授权**（主色文字）：一行自适应——未运行就拉起 Shizuku、未授权就请求授权、
+ *   已授权就执行 `pm grant`。未安装 Shizuku 时**不显示**这一行（市面已有多套 Shizuku 实现，
+ *   官方包不再是唯一选择，不把用户引向官方下载页）；
+ * - **Root 授权**（主色文字）：点击后才探测 su 并 `pm grant`，管理器的授权弹框属预期内操作；
+ * - **使用 adb 手动授权**（默认文字色）：打开内置的命令复制指引弹窗，与 Shizuku 实现无关。
+ *
+ * 卡片底色取默认按钮的 `secondaryVariant`：这三行是「动作」，与按钮同一层材质，
+ * 而不是普通信息卡。
  *
  * 复用说明：
  * - 主页（HomeScreen）与 OOBE（OobeScreen）均使用完整能力：传入 [isLoading]（防闪烁）与
  *   [showAdbGuide]（adb 手动授权入口）；两个参数均有默认值，不传即隐藏加载态与 adb 入口。
- * - Root 授权按钮在未授权状态下固定显示（无开关参数），点击触发 [onRootGrant]；
- *   adb 手动授权指引对话框已内置于本组件（[AppDialog]），由 [showAdbGuide] 开启。
+ * - 动作区只在「加载完成且未授权」时通过 AnimatedVisibility 展开；已授权时卡片保持紧凑。
  *
  * @param status WRITE_SECURE_SETTINGS 权限状态机当前状态
  * @param modifier 作用于卡片根节点的 Modifier
- * @param isLoading 是否正在检查权限（加载中：图标置灰、显示「正在检查权限...」；按钮区域不渲染，
- *   卡片保持紧凑矮高度；加载完成后若仍未授权，按钮区域通过 AnimatedVisibility 平滑展开出现）
- * @param onRootGrant 点击「Root 授权」按钮的回调（以 Root 执行 pm grant；探测 su 与授权
+ * @param isLoading 是否正在检查权限（加载中：图标置灰、显示「正在检查权限…」；动作区不渲染，
+ *   卡片保持紧凑矮高度；加载完成后若仍未授权，动作区通过 AnimatedVisibility 平滑展开出现）
+ * @param onRootGrant 点击「Root 授权」的回调（以 Root 执行 pm grant；探测 su 与授权
  *   都只在点击后发生，Magisk 等管理器的授权弹框属用户预期内操作）
- * @param onInstallShizuku 状态为 [ShizukuHelper.PermissionStatus.SHIZUKU_NOT_INSTALLED] 时主按钮点击回调（引导下载安装）
- * @param onLaunchShizuku 状态为 [ShizukuHelper.PermissionStatus.SHIZUKU_NOT_RUNNING] 时主按钮点击回调（引导启动 Shizuku）
- * @param onRequestShizukuPermission 状态为 [ShizukuHelper.PermissionStatus.SHIZUKU_NOT_GRANTED] 时主按钮点击回调（请求 Shizuku 权限）
- * @param onAutoGrant 状态为 [ShizukuHelper.PermissionStatus.NEEDS_PM_GRANT] 或
- *   [ShizukuHelper.PermissionStatus.GRANT_FAILED] 时主按钮点击回调（直接执行 pm grant）
- * @param showAdbGuide 是否显示 adb 手动授权入口（「使用 adb 手动授权」按钮 + 指引对话框）；
- *   默认 false（隐藏）
+ * @param onLaunchShizuku [ShizukuHelper.PermissionStatus.SHIZUKU_NOT_RUNNING] 下「Shizuku 授权」的点击回调（拉起 Shizuku）
+ * @param onRequestShizukuPermission [ShizukuHelper.PermissionStatus.SHIZUKU_NOT_GRANTED] 下「Shizuku 授权」的点击回调（请求权限）
+ * @param onAutoGrant [ShizukuHelper.PermissionStatus.NEEDS_PM_GRANT] 或
+ *   [ShizukuHelper.PermissionStatus.GRANT_FAILED] 下「Shizuku 授权」的点击回调（直接执行 pm grant）
+ * @param showAdbGuide 是否显示「使用 adb 手动授权」行（含指引对话框）；默认 false（隐藏）
  * @param pressFeedback 是否启用「按压内凹（Sink）」反馈，默认 false（OOBE 等页面按下无变化）；
  *   仅主页传入 true——按压反馈只保留主页展示的卡片，其它页面统一不响应按压
  */
@@ -68,7 +75,6 @@ fun PermissionStatusCard(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     onRootGrant: () -> Unit,
-    onInstallShizuku: () -> Unit,
     onLaunchShizuku: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
     onAutoGrant: () -> Unit,
@@ -82,15 +88,16 @@ fun PermissionStatusCard(
     val commandCopiedToast = stringResource(R.string.perm_command_copied)
 
     Card(
+        // 外层卡片保持默认卡片色，承载「状态区 + 动作区」整块内容；
+        // 按钮色的那一层是动作区里的**内层卡片**（见下方），两层不能混
         // 按压反馈（Sink = 按下内凹 + 回弹）只在主页开启，OOBE 复用本组件时保持 miuix 默认的「无反馈」
         pressFeedbackType = if (pressFeedback) PressFeedbackType.Sink else PressFeedbackType.None,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // 统一卡片布局：左「有底图标」（竖直居中）+ 右内容（标题 + 引导文案）
+        Column {
+            // ===== 状态区：左「有底图标」+ 右内容（标题 + 引导文案）=====
             Row(
+                modifier = Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 权限状态图标：已授权/加载中=对勾，其他状态=叉号。
@@ -128,21 +135,15 @@ fun PermissionStatusCard(
                         style = MiuixTheme.textStyles.headline1,
                         color = MiuixTheme.colorScheme.onSurface
                     )
-                    // 引导文案：按状态机给出下一步提示，加载态固定为「请稍候」
+                    // 引导文案：已授权 → 正常工作；加载中 → 稍候；其余状态统一请用户去授权。
+                    // 动作区已经是固定的三行（Shizuku / Root / adb），不再按状态分别写提示文案：
+                    // 同一件事在标题、说明、按钮上说三遍只会让人更迷惑。
                     Text(
                         text = when {
                             isLoading -> stringResource(R.string.perm_checking_hint)
                             status == ShizukuHelper.PermissionStatus.GRANTED ->
                                 stringResource(R.string.perm_granted_desc)
-                            status == ShizukuHelper.PermissionStatus.SHIZUKU_NOT_INSTALLED ->
-                                stringResource(R.string.perm_shizuku_not_installed_desc)
-                            status == ShizukuHelper.PermissionStatus.SHIZUKU_NOT_RUNNING ->
-                                stringResource(R.string.perm_shizuku_not_running_desc)
-                            status == ShizukuHelper.PermissionStatus.SHIZUKU_NOT_GRANTED ->
-                                stringResource(R.string.perm_shizuku_not_granted_desc)
-                            status == ShizukuHelper.PermissionStatus.NEEDS_PM_GRANT ->
-                                stringResource(R.string.perm_needs_pm_grant_desc)
-                            else -> stringResource(R.string.perm_grant_failed_desc)
+                            else -> stringResource(R.string.perm_use_shizuku_or_root)
                         },
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -150,69 +151,66 @@ fun PermissionStatusCard(
                 }
             }
 
-            // 操作按钮区域：未授权（status != GRANTED）且不在加载中时，用 AnimatedVisibility 平滑展开显示
-            // 主操作按钮与 adb 兜底入口。
-            //
-            // 方案说明（已回退「加载中透明占位」方案）：
-            // - 加载中（isLoading=true）：不渲染任何按钮占位，卡片保持紧凑矮高度，不再有「透明占位大下巴」；
-            // - 加载完成且最终未授权（status != GRANTED）：visible 变 true，AnimatedVisibility 默认的
-            //   expandVertically + fadeIn 动画让按钮区域高度与透明度渐变出现，消除原「瞬间跳变 / 坍塌」感；
-            // - 加载完成且已授权（status == GRANTED）：visible 保持 false，按钮区域收起，卡片矮，无任何变化。
+            // ===== 动作区：未授权（status != GRANTED）且加载完成时展开三行 ArrowPreference =====
+            // 三行整体装在一张「按钮色」的内层卡片里：它们都是可点的动作，用按钮的材质作底，
+            // 与外层信息卡区分开；加载中不渲染（卡片保持紧凑），已授权则收起。
             AnimatedVisibility(
                 visible = status != ShizukuHelper.PermissionStatus.GRANTED && !isLoading
             ) {
-                Column {
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // 主按钮回调：按状态机映射到调用方传入的对应动作
-                    val mainAction: (() -> Unit)? = when (status) {
-                        ShizukuHelper.PermissionStatus.SHIZUKU_NOT_INSTALLED -> onInstallShizuku
+                Card(
+                    // 内层动作卡：底色取默认按钮的 secondaryVariant。
+                    // 圆角比外层卡片小（8dp vs 16dp）：同色嵌套时靠圆角差异区分层级，
+                    // 两个 16dp 圆角叠在一起会看起来像一张卡被描了一圈边
+                    colors = CardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.secondaryVariant,
+                        contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
+                    ),
+                    cornerRadius = 8.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // 与外层卡片边缘留 16dp，和上方状态区同一套内边距
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                ) {
+                    // 「Shizuku 授权」：一行自适应——未运行就拉起 Shizuku、未授权就请求权限、
+                    // 已授权就执行 pm grant。
+                    // 未安装官方包时**不显示**这一行：市面已有多套 Shizuku 实现（分叉），
+                    // 官方包不再是唯一选择，把用户引向官方下载页是错的；
+                    // 此时只剩 Root 与 adb 两条与具体实现无关的路径。
+                    val shizukuGrant: (() -> Unit)? = when (status) {
+                        ShizukuHelper.PermissionStatus.SHIZUKU_NOT_INSTALLED -> null
                         ShizukuHelper.PermissionStatus.SHIZUKU_NOT_RUNNING -> onLaunchShizuku
                         ShizukuHelper.PermissionStatus.SHIZUKU_NOT_GRANTED -> onRequestShizukuPermission
                         ShizukuHelper.PermissionStatus.NEEDS_PM_GRANT -> onAutoGrant
                         ShizukuHelper.PermissionStatus.GRANT_FAILED -> onAutoGrant
                         else -> null
                     }
-                    // 主按钮文案：与回调一一对应
-                    val mainText = when (status) {
-                        ShizukuHelper.PermissionStatus.SHIZUKU_NOT_INSTALLED -> stringResource(R.string.perm_install_shizuku)
-                        ShizukuHelper.PermissionStatus.SHIZUKU_NOT_RUNNING -> stringResource(R.string.perm_launch_shizuku)
-                        ShizukuHelper.PermissionStatus.SHIZUKU_NOT_GRANTED -> stringResource(R.string.perm_grant_shizuku)
-                        ShizukuHelper.PermissionStatus.NEEDS_PM_GRANT -> stringResource(R.string.perm_auto_grant)
-                        ShizukuHelper.PermissionStatus.GRANT_FAILED -> stringResource(R.string.perm_retry_grant)
-                        else -> null
+                    if (shizukuGrant != null) {
+                        ArrowPreference(
+                            title = stringResource(R.string.perm_auto_grant),
+                            // 「Shizuku 授权」与「Root 授权」都是主操作 → 文字用主色；
+                            // adb 是兜底通道，保持默认文字色，避免三条主色把重点冲淡
+                            titleColor = BasicComponentDefaults.titleColor(
+                                color = MiuixTheme.colorScheme.primary
+                            ),
+                            onClick = shizukuGrant,
+                        )
                     }
 
-                    // 未授权状态必然映射到主按钮（上方映射全覆盖），因此主按钮始终渲染，无需占位逻辑。
-                    if (mainAction != null && mainText != null) {
-                        Button(
-                            onClick = mainAction,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(mainText)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    // Root 授权备选通道：点击后才探测 su 并执行 pm grant（不自动探测，
-                    // 避免打开应用/进入授权页时突然弹出 Magisk 等管理器的授权框）。
-                    // 与下方 adb 入口同为次要按钮，放在 Shizuku 主引导之后。
-                    TextButton(
-                        text = stringResource(R.string.perm_root_grant),
+                    // Root 授权：点击后才探测 su 并执行 pm grant（不自动探测，
+                    // 避免打开应用/进入授权页时突然弹出 Magisk 等管理器的授权框）
+                    ArrowPreference(
+                        title = stringResource(R.string.perm_root_grant),
+                        titleColor = BasicComponentDefaults.titleColor(
+                            color = MiuixTheme.colorScheme.primary
+                        ),
                         onClick = onRootGrant,
-                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    // 兜底方案：仅当调用方开启了 adb 手动授权入口（showAdbGuide=true）时展示。
-                    // showAdbGuide 在加载前后固定不变，随外层 AnimatedVisibility 一起展开收起。
-                    // 与「Root 授权」按钮之间的 8dp 间距放在 if 内：Root 按钮作为
-                    // 最后一个元素时（未开启 adb 入口）不会在卡片底部留下多余空隙。
+                    // adb 兜底：仅当调用方开启入口（showAdbGuide=true）时展示，指引对话框内置于本组件
                     if (showAdbGuide) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(
-                            text = stringResource(R.string.perm_adb_button),
+                        ArrowPreference(
+                            title = stringResource(R.string.perm_adb_button),
                             onClick = { adbGuideDialogState.show() },
-                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

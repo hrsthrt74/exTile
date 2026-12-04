@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import com.hrsthrt74.qstile.data.TileConfig
 import com.hrsthrt74.qstile.data.TileRequirement
 import com.hrsthrt74.qstile.data.UpdateChecker
 import com.hrsthrt74.qstile.root.RootHelper
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.shizuku.SecureSettingsHelper
 import com.hrsthrt74.qstile.shizuku.ShizukuHelper
 import com.hrsthrt74.qstile.ui.AppTopBar
@@ -63,14 +65,18 @@ import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppCard
 import com.hrsthrt74.qstile.ui.components.AppTextField
 import com.hrsthrt74.qstile.ui.components.ForwardArrowIcon
+import com.hrsthrt74.qstile.ui.components.LocalOverlayBackdrop
+import com.hrsthrt74.qstile.ui.components.PermissionRequiredDialog
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.TileGridCell
 import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
+import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.components.rememberTileIcon
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -135,6 +141,8 @@ fun DebugToolsScreen() {
     val capabilitySheetState = rememberSheetState()
     // 「新特性导览」Sheet 的显示状态（正式入口在版本更新后接入，这里先给调试用，方便随时预览版式）
     val whatsNewSheetState = rememberSheetState()
+    // 「需要权限」弹窗的显示状态：仅调试用，手动弹出以预览版式与重试交互
+    val permissionRequiredState = rememberPermissionRequiredState()
     var customTileInput by remember { mutableStateOf("") }
 
     // Toast 文案在 Composable 上下文预解析(带 %1$s 参数的解析为格式模板,回调内用 format 填参),
@@ -301,6 +309,15 @@ fun DebugToolsScreen() {
                             // 预览「新特性导览」Sheet（正式入口见 App.kt：老用户升级后自动弹一次），
                             // 这里给一个随时可看的入口，方便调版式
                             stringResource(R.string.debug_open_whats_new) to { whatsNewSheetState.show() },
+                            // 手动弹出「需要权限」弹窗：预览图标 + 标题版式，以及「重试失败不关闭」的交互。
+                            // 重试动作会真实检查一次权限（故意延迟 600ms 模拟写入耗时）：
+                            // 有通道时弹窗关闭，没有时弹 Toast 并留在原地
+                            stringResource(R.string.debug_show_permission_dialog) to {
+                                permissionRequiredState.show {
+                                    delay(600)
+                                    Privilege.hasAnyChannel(context)
+                                }
+                            },
                         )
 
                         actions.forEach { (title, onAction) ->
@@ -773,6 +790,13 @@ fun DebugToolsScreen() {
         state = whatsNewSheetState,
         backdrop = backdrop,
     )
+
+    // 「需要权限」弹窗：调试页手动触发，用来检查图标/文案版式与「重试失败不关闭」的行为。
+    // 本页是独立 Activity，没有根部下发的 LocalOverlayBackdrop；这里显式提供页面自己录制的
+    // 那份 backdrop，玻璃风格的弹窗才有模糊可采样（否则会退化成不透明纯色，看起来像「没模糊」）
+    CompositionLocalProvider(LocalOverlayBackdrop provides backdrop) {
+        PermissionRequiredDialog(state = permissionRequiredState)
+    }
 
     // 添加磁贴到末尾的 Sheet
     AppBottomSheet(

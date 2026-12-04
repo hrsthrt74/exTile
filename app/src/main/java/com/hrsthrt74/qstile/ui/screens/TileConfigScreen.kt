@@ -9,18 +9,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hrsthrt74.qstile.R
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.tile.TileAddHelper
 import com.hrsthrt74.qstile.ui.LocalNavPageAction
 import com.hrsthrt74.qstile.ui.awaitStartupFrames
+import com.hrsthrt74.qstile.ui.components.PermissionRequiredDialog
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
+import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.screens.tileconfig.AddTileSheet
@@ -132,13 +138,35 @@ fun TileConfigScreen() {
     val clearConfirmDialogState = rememberDialogState()
     // 从系统导入磁贴的确认对话框显示状态
     val importConfirmDialogState = rememberDialogState()
-
+    // 「需要权限」弹窗状态：从系统导入 / 切换变体这类写系统操作失败、且当前没有任何
+    // 可用通道时统一弹它（重试成功后自动关闭）
+    val permissionRequiredState = rememberPermissionRequiredState()
+    // 导入失败且没有可用通道时先置位，等确认框的退场动画结束（onImportDismissed）再弹权限弹窗
+    var pendingPermissionAfterImport by remember { mutableStateOf(false) }
+    // 确认框是否已经彻底关完：导入是异步的，失败结果可能晚于关闭动画（详见 ImportSystemTilesDialog 的说明）
+    var importDialogClosed by remember { mutableStateOf(true) }
     // Toast 文案在 Composable 上下文预解析，避免协程/onClick 内触发非配置感知的资源读取
     val importedToast = stringResource(R.string.settings_imported_toast)
     val importFailedToast = stringResource(R.string.settings_read_failed_toast)
     // 磁贴显示名同样在此预解析（供「更多」菜单里的「添加 exTile 磁贴」使用，
     // 与 OOBE 的 requestAddTile 保持一致，避免在普通函数里读资源）
     val tileLabel = stringResource(R.string.tile_label)
+
+    /**
+     * 打开「需要权限」弹窗，重试动作 = 再导入一次。
+     *
+     * 抽成局部函数：首次失败（导入确认框刚关）与「失败结果晚于关闭动画」两条路径
+     * 都要用同一份重试逻辑，成功时还要补上「已导入」提示，与正常导入结果保持一致。
+     */
+    fun onPermissionRequiredForImport() {
+        permissionRequiredState.show {
+            val success = viewModel.importFromSystem(context)
+            if (success) {
+                Toast.makeText(context, importedToast, Toast.LENGTH_SHORT).show()
+            }
+            success
+        }
+    }
 
     // 配置尚未从 DataStore 读出前不渲染页面主体（未就绪就空白，与主题/OOBE 的门控策略一致）
     if (!viewModel.isConfigLoaded) return
@@ -223,6 +251,7 @@ fun TileConfigScreen() {
                 onAddTileClick = { addSheetState.show() },
                 scrollBehavior = scrollBehavior,
                 tileMenuAnchors = tileMenuAnchors,
+                onPermissionRequired = permissionRequiredState::show,
             )
         }
     }
@@ -235,6 +264,7 @@ fun TileConfigScreen() {
         anchors = tileMenuAnchors,
         backdrop = pageBackdrop,
         isDynamicColor = isDynamicColor,
+        onPermissionRequired = permissionRequiredState::show,
     )
     }
 
@@ -250,14 +280,30 @@ fun TileConfigScreen() {
         creativeLayer = viewModel.editingLayer.takeIf { viewModel.isCreativeMode },
         onClearConfirm = { viewModel.updateGridTiles(emptyList(), context) },
         onImportConfirm = {
+            importDialogClosed = false
             scope.launch {
                 val success = viewModel.importFromSystem(context)
-                Toast.makeText(
-                    context,
-                    if (success) importedToast else importFailedToast,
-                    Toast.LENGTH_SHORT
-                ).show()
+                when {
+                    success -> Toast.makeText(context, importedToast, Toast.LENGTH_SHORT).show()
+                    // 还有可用通道 → 说明不是权限问题，保留原来的「无法读取」
+                    Privilege.hasAnyChannel(context) ->
+                        Toast.makeText(context, importFailedToast, Toast.LENGTH_SHORT).show()
+                    // 一条通道都没有 → 关完了就直接弹，否则等确认框退场结束
+                    importDialogClosed -> onPermissionRequiredForImport()
+                    else -> pendingPermissionAfterImport = true
+                }
+            }
+        },
+        // 与设置页的导入弹窗同一套处理：弹窗关完再弹权限弹窗，避免两层遮罩叠加
+        onImportDismissed = {
+            importDialogClosed = true
+            if (pendingPermissionAfterImport) {
+                pendingPermissionAfterImport = false
+                onPermissionRequiredForImport()
             }
         },
     )
+
+    // ---- 「需要权限」弹窗（导入 / 切换变体共用同一个实例） ----
+    PermissionRequiredDialog(state = permissionRequiredState)
 }

@@ -9,7 +9,12 @@ import rikka.shizuku.Shizuku
 
 object ShizukuHelper {
     private const val TAG = "ShizukuHelper"
-    private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+    /**
+     * 官方 Shizuku 的包名。
+     * 对外可见（模块内）是为了让 [Privilege] 的「打开 Shizuku」复用同一份常量，
+     * 避免包名散落在多个文件里。
+     */
+    internal const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
     /**
      * WRITE_SECURE_SETTINGS 权限状态机。

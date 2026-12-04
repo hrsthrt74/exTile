@@ -1,7 +1,5 @@
 package com.hrsthrt74.qstile.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -155,12 +153,6 @@ fun HomeScreen(
                         // 主页卡片保留按压 Sink 反馈（其它页面复用本组件时不开启）
                         pressFeedback = true,
                         onRootGrant = { permState.rootGrant() },
-                        onInstallShizuku = {
-                            // 未安装 Shizuku：引导到 GitHub Releases 下载
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/RikkaApps/Shizuku/releases"))
-                            )
-                        },
                         onLaunchShizuku = {
                             // 已安装未运行：引导打开 Shizuku 应用
                             val launchIntent = context.packageManager

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.CustomTileUtils
 import com.hrsthrt74.qstile.data.TileCatalog
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.ui.asymmetricDropdownPositionProvider
 import com.hrsthrt74.qstile.ui.components.GlassTileOperationMenu
 import com.hrsthrt74.qstile.ui.components.rememberTileIcon
@@ -76,6 +77,8 @@ private const val DeleteFadeDurationMs = 80
  * @param anchors 磁贴 value → 玻璃菜单锚点的映射
  * @param backdrop 页面级 backdrop（挂在 Scaffold 上，本组件在其子树之外）
  * @param isDynamicColor 是否启用动态取色（关闭时「移动网络」图标保留品牌绿）
+ * @param onPermissionRequired 请求页面弹出「需要权限」弹窗（切换变体失败且没有任何通道时用）：
+ *        参数是「重试」要执行的操作，返回 true 表示成功、弹窗会关闭
  */
 @Composable
 fun TileConfigTileActionMenu(
@@ -83,6 +86,7 @@ fun TileConfigTileActionMenu(
     anchors: MutableMap<String, GlassPopupAnchor>,
     backdrop: Backdrop?,
     isDynamicColor: Boolean,
+    onPermissionRequired: (suspend () -> Boolean) -> Unit,
 ) {
     val isGlassStyle = LocalThemeSettings.current.progressiveBlur
     // 经典风格的菜单不在这里渲染，而是回到磁贴内部（见 TileConfigGrid 的 circleContent）：
@@ -213,12 +217,32 @@ fun TileConfigTileActionMenu(
                 // 只替换系统配置里的磁贴，应用内的 expanded/collapsed 列表保持原样
                 switchScope.launch {
                     val result = viewModel.switchExTileVariant(context)
-                    val messageRes = when (result) {
-                        VariantSwitchResult.SUCCESS -> R.string.tile_switch_success
-                        VariantSwitchResult.FAILED -> R.string.tile_switch_failed
-                        VariantSwitchResult.NO_TILE -> R.string.tile_switch_no_tile
+                    when {
+                        // 成功：照旧提示
+                        result == VariantSwitchResult.SUCCESS ->
+                            Toast.makeText(context, R.string.tile_switch_success, Toast.LENGTH_SHORT).show()
+                        // 还有可用的特权通道：保留原来的精确提示（写失败 / 系统里真的没有 exTile）
+                        Privilege.hasAnyChannel(context) ->
+                            Toast.makeText(
+                                context,
+                                if (result == VariantSwitchResult.FAILED) {
+                                    R.string.tile_switch_failed
+                                } else {
+                                    R.string.tile_switch_no_tile
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        // 一条通道都没有：弹「需要权限」，重试就是再切一次
+                        else -> onPermissionRequired {
+                            val retried = viewModel.switchExTileVariant(context)
+                            if (retried == VariantSwitchResult.SUCCESS) {
+                                Toast.makeText(context, R.string.tile_switch_success, Toast.LENGTH_SHORT).show()
+                                true
+                            } else {
+                                false
+                            }
+                        }
                     }
-                    Toast.makeText(context, messageRes, Toast.LENGTH_SHORT).show()
                     viewModel.showTileMenu = false
                     viewModel.selectedTileForMenu = null
                 }

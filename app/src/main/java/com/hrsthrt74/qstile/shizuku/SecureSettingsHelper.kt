@@ -248,21 +248,27 @@ object SecureSettingsHelper {
                 Log.w(TAG, "Direct write failed, fallback to Shizuku")
             }
 
-            // 2. 兜底：Shizuku 不可用时放弃
-            if (!ShizukuHelper.isShizukuRunning()) {
-                Log.w(TAG, "Shizuku is not running")
-                return@withContext false
-            }
-            // 确保服务已绑定
-            if (!ensureBound()) {
-                Log.w(TAG, "Shizuku service not bound")
-                return@withContext false
+            // 2. 兜底一：Shizuku（运行 + 已授权 + 服务绑定成功）
+            if (ShizukuHelper.isShizukuRunning() && ensureBound()) {
+                // 使用 Shizuku 特权执行写入
+                val result = executeCommand("settings put secure $SYSUI_QS_TILES $value")
+                Log.d(TAG, "setSysuiQsTiles via Shizuku: $result")
+                if (result == null || !result.startsWith("ERROR")) return@withContext true
+            } else {
+                Log.w(TAG, "Shizuku unavailable, fallback to Root")
             }
 
-            // 使用 Shizuku 特权执行写入
-            val result = executeCommand("settings put secure $SYSUI_QS_TILES $value")
-            Log.d(TAG, "setSysuiQsTiles via UserService: $result")
-            result == null || !result.startsWith("ERROR")
+            // 3. 兜底二：Root（只读缓存，不主动探测 su）
+            //    与读取路径对称：只有 Shizuku 兜底的话，「有 Root 没 Shizuku」的设备
+            //    读得到却写不进去，而权限弹窗又因为 root 可用而不会出现，用户只会看到
+            //    一句「写入失败，请检查权限」。
+            if (RootHelper.isRootAvailable(probe = false)) {
+                val rootResult = RootHelper.executeCommand("settings put secure $SYSUI_QS_TILES $value")
+                Log.d(TAG, "setSysuiQsTiles via Root: $rootResult")
+                return@withContext rootResult != null && !rootResult.startsWith("ERROR")
+            }
+
+            false
         } catch (e: Exception) {
             Log.e(TAG, "setSysuiQsTiles failed", e)
             false
@@ -350,21 +356,24 @@ object SecureSettingsHelper {
                 Log.w(TAG, "Direct write failed for $key, fallback to Shizuku")
             }
 
-            // 2. 兜底：Shizuku 不可用时放弃
-            if (!ShizukuHelper.isShizukuRunning()) {
-                Log.w(TAG, "Shizuku is not running")
-                return@withContext false
-            }
-            // 确保服务已绑定
-            if (!ensureBound()) {
-                Log.w(TAG, "Shizuku service not bound")
-                return@withContext false
+            // 2. 兜底一：Shizuku（运行 + 已授权 + 服务绑定成功）
+            if (ShizukuHelper.isShizukuRunning() && ensureBound()) {
+                // 使用 Shizuku 特权执行写入
+                val result = executeCommand("settings put secure $key $value")
+                Log.d(TAG, "putSecureSetting($key) via Shizuku: $result")
+                if (result == null || !result.startsWith("ERROR")) return@withContext true
+            } else {
+                Log.w(TAG, "Shizuku unavailable for $key, fallback to Root")
             }
 
-            // 使用 Shizuku 特权执行写入
-            val result = executeCommand("settings put secure $key $value")
-            Log.d(TAG, "putSecureSetting($key) via UserService: $result")
-            result == null || !result.startsWith("ERROR")
+            // 3. 兜底二：Root（只读缓存，不主动探测 su；与 [setSysuiQsTiles] 同一策略）
+            if (RootHelper.isRootAvailable(probe = false)) {
+                val rootResult = RootHelper.executeCommand("settings put secure $key $value")
+                Log.d(TAG, "putSecureSetting($key) via Root: $rootResult")
+                return@withContext rootResult != null && !rootResult.startsWith("ERROR")
+            }
+
+            false
         } catch (e: Exception) {
             Log.e(TAG, "putSecureSetting($key) failed", e)
             false

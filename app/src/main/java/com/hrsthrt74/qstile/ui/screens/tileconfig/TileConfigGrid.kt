@@ -74,6 +74,7 @@ import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.CreativeLayer
 import com.hrsthrt74.qstile.data.CustomTileUtils
 import com.hrsthrt74.qstile.data.TileCatalog
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.ui.LocalIsWideScreen
 import com.hrsthrt74.qstile.ui.LocalNavPageAction
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
@@ -181,6 +182,8 @@ private val TwoPi: Float = (2.0 * PI).toFloat()
  * @param onAddTileClick 点击「添加磁贴」按钮（打开添加磁贴 Sheet）
  * @param scrollBehavior 与顶栏共享的滚动行为（网格滚动驱动大标题折叠）
  * @param tileMenuAnchors 磁贴操作菜单的锚点表，由本组件的磁贴格子写入、页面级的菜单层读取
+ * @param onPermissionRequired 请求页面弹出「需要权限」弹窗（经典风格的「切换变体」失败时用）：
+ *        参数是「重试」要执行的操作，返回 true 表示成功、弹窗会关闭
  */
 @Composable
 fun TileConfigGridPane(
@@ -190,6 +193,7 @@ fun TileConfigGridPane(
     onAddTileClick: () -> Unit,
     scrollBehavior: ScrollBehavior,
     tileMenuAnchors: MutableMap<String, GlassPopupAnchor>,
+    onPermissionRequired: (suspend () -> Boolean) -> Unit,
 ) {
     // 普通模式没有「层」，只有一份网格，也不需要任何过渡
     if (!viewModel.isCreativeMode) {
@@ -200,6 +204,7 @@ fun TileConfigGridPane(
             onAddTileClick = onAddTileClick,
             scrollBehavior = scrollBehavior,
             tileMenuAnchors = tileMenuAnchors,
+            onPermissionRequired = onPermissionRequired,
         )
         return
     }
@@ -239,6 +244,7 @@ fun TileConfigGridPane(
             onAddTileClick = onAddTileClick,
             scrollBehavior = scrollBehavior,
             tileMenuAnchors = tileMenuAnchors,
+            onPermissionRequired = onPermissionRequired,
             // 正在退场的那一层（层号 != 当前编辑层）走镜像；当前层拿实时数据
             mirror = if (layer == viewModel.editingLayer) null else viewModel.creativeConfig.layer(layer),
         )
@@ -262,6 +268,7 @@ private fun CreativeGridLayer(
     onAddTileClick: () -> Unit,
     scrollBehavior: ScrollBehavior,
     tileMenuAnchors: MutableMap<String, GlassPopupAnchor>,
+    onPermissionRequired: (suspend () -> Boolean) -> Unit,
     mirror: CreativeLayer? = null,
 ) {
     // 镜像层：只读渲染，所有交互与副作用关闭
@@ -708,12 +715,41 @@ private fun CreativeGridLayer(
                                     // 只替换系统配置，应用内列表不动
                                     scope.launch {
                                         val result = viewModel.switchExTileVariant(context)
-                                        val messageRes = when (result) {
-                                            VariantSwitchResult.SUCCESS -> R.string.tile_switch_success
-                                            VariantSwitchResult.FAILED -> R.string.tile_switch_failed
-                                            VariantSwitchResult.NO_TILE -> R.string.tile_switch_no_tile
+                                        when {
+                                            // 成功：照旧提示
+                                            result == VariantSwitchResult.SUCCESS ->
+                                                Toast.makeText(
+                                                    context,
+                                                    R.string.tile_switch_success,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            // 还有可用的特权通道：说明是别的故障（写失败 / 系统里真的没有 exTile），
+                                            // 保留原来的精确提示，不要谎报成权限问题
+                                            Privilege.hasAnyChannel(context) ->
+                                                Toast.makeText(
+                                                    context,
+                                                    if (result == VariantSwitchResult.FAILED) {
+                                                        R.string.tile_switch_failed
+                                                    } else {
+                                                        R.string.tile_switch_no_tile
+                                                    },
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            // 一条通道都没有：弹「需要权限」，重试就是再切一次
+                                            else -> onPermissionRequired {
+                                                val retried = viewModel.switchExTileVariant(context)
+                                                if (retried == VariantSwitchResult.SUCCESS) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        R.string.tile_switch_success,
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                    true
+                                                } else {
+                                                    false
+                                                }
+                                            }
                                         }
-                                        Toast.makeText(context, messageRes, Toast.LENGTH_SHORT).show()
                                         viewModel.showTileMenu = false
                                         viewModel.selectedTileForMenu = null
                                     }

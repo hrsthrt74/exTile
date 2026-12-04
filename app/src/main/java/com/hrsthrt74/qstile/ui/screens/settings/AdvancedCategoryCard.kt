@@ -28,6 +28,7 @@ import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.DeviceProfile
 import com.hrsthrt74.qstile.data.TileCapabilityFlags
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.ui.components.AppStyleSpinnerPreference
 import com.hrsthrt74.qstile.ui.components.DialogState
 import com.hrsthrt74.qstile.ui.components.ExpandableSettingsCard
@@ -75,6 +76,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param creativeIntroSheetState 创造模式说明 Sheet 的状态（浮层本体挂在页面级；
  *        首次成功开启创造模式时自动 `show()`，平时由开关右侧的 Info 按钮手动打开）
  * @param backdrop 页面 backdrop（下拉选项的玻璃弹窗采样背景；null 时弹窗回退纯色）
+ * @param onPermissionRequired 请求弹出「需要权限」弹窗（浮层本体挂在页面级），
+ *        参数是「用户点重试时要重新执行的操作」，返回 true 表示成功、弹窗会关闭。
+ *        只在确认「当前一条特权通道都没有」时才会调用，有通道时的失败仍走原来的 Toast
  */
 @Composable
 fun AdvancedCategoryCard(
@@ -83,6 +87,7 @@ fun AdvancedCategoryCard(
     importDialogState: DialogState,
     creativeIntroSheetState: SheetState,
     backdrop: LayerBackdrop?,
+    onPermissionRequired: (suspend () -> Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -98,6 +103,20 @@ fun AdvancedCategoryCard(
     val glassStyle = LocalThemeSettings.current.progressiveBlur
     // 设备能力快照：只有「小米平板」才需要选固定磁贴（手机固定位恒为 WLAN + 移动数据）
     val profile = remember { DeviceProfile.from(context) }
+
+    /**
+     * 首次成功开启创造模式后自动弹一次功能说明。
+     *
+     * 抽成局部挂起函数的原因：正常开启（[SettingsViewModel.setCreativeMode] 的回调）与
+     * 「需要权限」弹窗里的重试是两条路径，必须走同一份判断，
+     * 否则会出现「重试成功开了创造模式但没弹说明」的不一致。
+     */
+    suspend fun showCreativeIntroIfNeeded() {
+        // 读过就不再自动弹（之后只能点右侧 Info 查看）
+        if (!ConfigRepository.isCreativeIntroSeen(context)) {
+            creativeIntroSheetState.show()
+        }
+    }
 
     // MS Clarity 匿名统计同意状态（仍和 OOBE 的开关共用同一个 DataStore key）
     val clarityConsent by ConfigRepository.getClarityConsentFlow(context)
@@ -159,25 +178,42 @@ fun AdvancedCategoryCard(
             // 开关状态由「写系统成功」驱动，写入期间禁用避免连续点击并发写 sysui_qs_tiles
             enabled = !viewModel.creativeModeBusy,
             onCheckedChange = { enabled ->
-                viewModel.setCreativeMode(context, enabled) { result ->
-                    val message = when (result) {
-                        ConfigRepository.CreativeModeResult.Success -> null
-                        ConfigRepository.CreativeModeResult.ReadFailed -> creativeReadFailedToast
-                        ConfigRepository.CreativeModeResult.WriteFailed ->
-                            if (enabled) creativeWriteFailedToast else creativeExitFailedToast
-                    }
-                    message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-
-                    // 首次「成功开启」创造模式后自动弹一次功能说明。
-                    // 只在 Success + 开启 时触发：写入失败时开关没真的打开，弹说明会让人以为已经生效；
-                    // 关闭时当然也不需要说明。
-                    if (result == ConfigRepository.CreativeModeResult.Success && enabled) {
-                        scope.launch {
-                            // 读过就不再自动弹（之后只能点右侧 Info 查看）
-                            if (!ConfigRepository.isCreativeIntroSeen(context)) {
-                                creativeIntroSheetState.show()
+                /**
+                 * 失败处理（读取失败 / 写入失败共用）。
+                 *
+                 * 先判断「现在还有没有可用的特权通道」：
+                 * - 有 → 说明不是权限问题（例如 Shizuku 绑定超时、系统拒绝），保留原来的失败 Toast；
+                 * - 没有 → 弹「需要权限」弹窗，重试就是再执行一次同样的开关动作。
+                 *   弹窗只在重试成功时关闭，失败会留在原地（由弹窗自己弹 Toast）。
+                 */
+                fun handleFailure(fallbackToast: String) {
+                    if (Privilege.hasAnyChannel(context)) {
+                        Toast.makeText(context, fallbackToast, Toast.LENGTH_SHORT).show()
+                    } else {
+                        onPermissionRequired {
+                            val retried = viewModel.applyCreativeMode(context, enabled)
+                            if (retried == ConfigRepository.CreativeModeResult.Success) {
+                                // 与正常开启路径一致：首次成功开启后弹一次说明
+                                if (enabled) showCreativeIntroIfNeeded()
+                                true
+                            } else {
+                                false
                             }
                         }
+                    }
+                }
+
+                viewModel.setCreativeMode(context, enabled) { result ->
+                    when (result) {
+                        ConfigRepository.CreativeModeResult.Success -> {
+                            // 只在成功 + 开启时触发：写入失败时开关没真的打开，弹说明会让人以为已经生效；
+                            // 关闭时当然也不需要说明。
+                            if (enabled) scope.launch { showCreativeIntroIfNeeded() }
+                        }
+                        ConfigRepository.CreativeModeResult.ReadFailed ->
+                            handleFailure(creativeReadFailedToast)
+                        ConfigRepository.CreativeModeResult.WriteFailed ->
+                            handleFailure(if (enabled) creativeWriteFailedToast else creativeExitFailedToast)
                     }
                 }
             },

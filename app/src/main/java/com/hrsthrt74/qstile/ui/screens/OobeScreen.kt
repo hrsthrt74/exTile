@@ -1,7 +1,6 @@
 package com.hrsthrt74.qstile.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -43,6 +42,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,6 +78,7 @@ import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.DeviceProfile
 import com.hrsthrt74.qstile.data.TileCatalog
+import com.hrsthrt74.qstile.shizuku.Privilege
 import com.hrsthrt74.qstile.shizuku.ShizukuHelper
 import com.hrsthrt74.qstile.tile.TileAddHelper
 import com.hrsthrt74.qstile.ui.AppTopBar
@@ -85,10 +86,13 @@ import com.hrsthrt74.qstile.ui.MaxContentWidth
 import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.components.AppDialog
 import com.hrsthrt74.qstile.ui.components.FeatureCard
+import com.hrsthrt74.qstile.ui.components.LocalOverlayBackdrop
 import com.hrsthrt74.qstile.ui.components.PermissionStatusCard
+import com.hrsthrt74.qstile.ui.components.PermissionRequiredDialog
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
+import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
 import com.hrsthrt74.qstile.ui.components.rememberPermissionState
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
@@ -230,6 +234,8 @@ fun OobeScreen(
     val noHiddenTileDialogState = rememberDialogState()
     // 不支持设备：长按「不支持」提示卡片后弹出的跳过确认对话框（确定需等倒计时结束）
     val unsupportedSkipDialogState = rememberDialogState()
+    // 「需要权限」弹窗：P2 从系统导入失败、且当前没有任何可用通道（Shizuku / Root / 权限）时弹出
+    val permissionRequiredState = rememberPermissionRequiredState()
 
     // 三个跳过确认弹窗各自独立的 3 秒倒计时：
     // 弹窗弹出后需等待倒计时结束才能点击「跳过」，防止误触直接跳过引导；
@@ -273,25 +279,51 @@ fun OobeScreen(
     // paddingValues.bottom 自动扣掉按钮栏高度，因此这里只需保留纯粹的视觉留白。
     val stepContentBottomSpacing = 48.dp
 
+    /**
+     * 处理一次导入结果，返回「导入是否真正成功」。
+     *
+     * 抽出来的原因：首次导入与「需要权限」弹窗里的重试都要做同一套后处理
+     * （NoExtile / 无收纳磁贴各自的引导弹窗），否则重试成功后引导会消失。
+     */
+    fun handleImportResult(result: ConfigRepository.SystemImportResult): Boolean {
+        importResult = result
+        return when (result) {
+            // 未找到 exTile 锚点：弹窗引导先添加磁贴
+            is ConfigRepository.SystemImportResult.NoExtile -> {
+                noExtileDialogState.show()
+                false
+            }
+            // 读取失败：交给调用方区分「权限问题」还是「别的故障」
+            is ConfigRepository.SystemImportResult.ReadFailed -> false
+            // 导入成功：若没有收纳磁贴（hideCount<=0）则配置无效，弹窗提醒并阻止进入「确认保存」
+            is ConfigRepository.SystemImportResult.Success -> {
+                if (result.hideCount <= 0) noHiddenTileDialogState.show()
+                true
+            }
+        }
+    }
+
     /** 执行系统导入（P2 主按钮） */
     fun runImport() {
         scope.launch {
             isImporting = true
-            importResult = ConfigRepository.importSystemTiles(context)
+            val result = ConfigRepository.importSystemTiles(context)
             isImporting = false
-            when (importResult) {
-                // 未找到 exTile 锚点：弹窗引导先添加磁贴
-                is ConfigRepository.SystemImportResult.NoExtile -> noExtileDialogState.show()
-                // 读取失败：Toast 提示
-                is ConfigRepository.SystemImportResult.ReadFailed ->
+            if (handleImportResult(result)) return@launch
+
+            // 读取失败：有别的特权通道 → 保留原来的「无法读取系统配置」；
+            // 一条通道都没有 → 弹「需要权限」，重试就是再导入一次并走同一套后处理
+            if (result is ConfigRepository.SystemImportResult.ReadFailed) {
+                if (Privilege.hasAnyChannel(context)) {
                     Toast.makeText(context, readFailedToast, Toast.LENGTH_SHORT).show()
-                // 导入成功：若没有收纳磁贴（hideCount<=0）则配置无效，弹窗提醒并阻止进入「确认保存」
-                is ConfigRepository.SystemImportResult.Success -> {
-                    val result = importResult as ConfigRepository.SystemImportResult.Success
-                    if (result.hideCount <= 0) noHiddenTileDialogState.show()
+                } else {
+                    permissionRequiredState.show {
+                        isImporting = true
+                        val retried = ConfigRepository.importSystemTiles(context)
+                        isImporting = false
+                        handleImportResult(retried)
+                    }
                 }
-                // importResult 尚未初始化（null）或其他分支：无需处理
-                else -> Unit
             }
         }
     }
@@ -689,12 +721,6 @@ fun OobeScreen(
                 PermissionStatusCard(
                     status = permState.status,
                     onRootGrant = { permState.rootGrant() },
-                    onInstallShizuku = {
-                        // 未安装 Shizuku：引导到 GitHub Releases 下载
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/RikkaApps/Shizuku/releases"))
-                        )
-                    },
                     onLaunchShizuku = {
                         // 已安装未运行：引导打开 Shizuku 应用
                         val launchIntent = context.packageManager
@@ -1183,6 +1209,13 @@ fun OobeScreen(
         confirmEnabled = unsupportedSkipCountdown <= 0,
         onConfirm = { onCompleted() }
     )
+
+    // 「需要权限」弹窗：P2 从系统导入失败且没有任何可用通道时弹出。
+    // OOBE 是独立 Activity 作用域，没有 App.kt 下发的 LocalOverlayBackdrop；
+    // 这里显式提供本页自己录制的那份，玻璃风格下才有模糊可采样
+    CompositionLocalProvider(LocalOverlayBackdrop provides backdrop) {
+        PermissionRequiredDialog(state = permissionRequiredState)
+    }
 }
 
 /**
