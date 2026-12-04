@@ -1,6 +1,5 @@
 package com.hrsthrt74.qstile.ui.screens
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hrsthrt74.qstile.BuildConfig
-import com.hrsthrt74.qstile.DebugToolsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.shizuku.Privilege
@@ -44,6 +42,7 @@ import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.contentBottomPadding
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.screens.settings.AboutCategoryCard
 import com.hrsthrt74.qstile.ui.screens.settings.AdvancedCategoryCard
@@ -109,6 +108,9 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun SettingsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // 应用内导航器：CompositionLocal 的 .current 只能在 @Composable 上下文中读取，
+    // 而入口多在 onClick 这类普通 lambda 里，因此在这里先取出来供下面闭包捕获
+    val appNavigator = LocalAppNavigator.current
     val topAppBarState = rememberTopAppBarState()
     val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
 
@@ -270,9 +272,8 @@ fun SettingsScreen() {
                 actions = {
                     if (BuildConfig.DEBUG) {
                         // 用 TopBarIconButton 跟随顶栏形态：玻璃态→GlassIconButton，原版→IconButton
-                        TopBarIconButton(onClick = {
-                            context.startActivity(Intent(context, DebugToolsActivity::class.java))
-                        }) {
+                        // 单 Activity 后调试页是应用内覆盖层，走导航器而不是 startActivity
+                        TopBarIconButton(onClick = { appNavigator?.openDebugTools() }) {
                             SymbolIcon(
                                 symbol = MiuixIcons.Symbol.Maintenance,
                                 contentDescription = stringResource(R.string.debug_title),

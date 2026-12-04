@@ -46,20 +46,13 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".DocsActivity"
-            android:exported="false"
-            android:label="@string/docs_title"
-            android:theme="@style/Theme.ExTile" />
-
-        <activity
-            android:name=".DebugToolsActivity"
-            android:exported="false"
-            android:label="@string/debug_title"
-            android:theme="@style/Theme.ExTile" />
+        <!-- 单 Activity 架构：文档页 / 调试工具页已合并为 MainActivity 内的应用内覆盖层
+             （见 ui/navigation/AppNavigator.kt），不再各自声明 Activity。 -->
 
         <!-- 幽灵桥接 Activity：长按 exTile 磁贴时由系统通过 ACTION_QS_TILE_PREFERENCES 启动，
-             读取配置分发到目标后立即关闭，实现长按行为自定义 -->
+             读取配置分发到目标后立即关闭，实现长按行为自定义。
+             注意：它**不能**并入单 Activity——系统只能通过 Intent 启动 manifest 中声明的
+             真实 Activity，Compose 内部路由无法接收这个回调。 -->
         <activity
             android:name=".TileLongClickActivity"
             android:exported="true"

@@ -72,17 +72,22 @@ exTile 是一个增强 Android 定制 UI 的控制中心的应用，让次常用
                  │   Runtime.exec()     │  ← shell 命令执行
                  └─────────────────────┘
 
-    ┌────────────────────────────────────┐
-    │         LicensesActivity           │
-    │  (独立 Activity，开源许可页面)       │
-    │  点击项目直接跳转浏览器              │
-    └────────────────────────────────────┘
+    ┌──────────────────────────────────────────────┐
+    │  NavDisplay（单 Activity 的应用内子页面）       │
+    │  AppRoute : NavKey + miuix-nav NavController  │
+    │  转场 = NavTransitions.MiuixDefault（含跟手）  │
+    │  ┌────────────────────┐ ┌──────────────────┐ │
+    │  │    DocsScreen      │ │ DebugToolsScreen │ │
+    │  │ 隐私/协议/开源许可   │ │ 状态/调试/加磁贴  │ │
+    │  └────────────────────┘ └──────────────────┘ │
+    │  叠在主界面之上，主界面留在返回栈底部不销毁     │
+    └──────────────────────────────────────────────┘
 
-    ┌────────────────────────────────────┐
-    │        DebugToolsActivity          │
-    │  (独立 Activity，调试工具页面)       │
-    │  查看状态/调试信息/添加磁贴          │
-    └────────────────────────────────────┘
+    ┌──────────────────────────────────────────────┐
+    │  TileLongClickActivity（必须保留的第二个 Activity）│
+    │  系统通过 ACTION_QS_TILE_PREFERENCES 启动       │
+    │  幽灵桥接：分发长按行为后立即 finish            │
+    └──────────────────────────────────────────────┘
 ```
 
 </details>
@@ -113,10 +118,8 @@ exTile/
             ├── aidl/
             │   └── .../ICommandService.aidl
             ├── java/com/hrsthrt74/qstile/
-            │   ├── MainActivity.kt          # 主 Activity，横滑导航 + 模糊
-            │   ├── LicensesActivity.kt      # 开源许可 Activity（独立页面）
-            │   ├── DebugToolsActivity.kt    # 调试工具 Activity（独立页面）
-            │   ├── TileLongClickActivity.kt # 幽灵桥接 Activity（长按磁贴行为分发）
+            │   ├── MainActivity.kt          # 唯一的 UI Activity，横滑导航 + 模糊
+            │   ├── TileLongClickActivity.kt # 幽灵桥接 Activity（长按磁贴行为分发，必须保留）
             │   ├── tile/
             │   │   └── ExTileService.kt     # QS Tile Service
             │   ├── data/
@@ -172,7 +175,7 @@ exTile/
 | Core KTX / SplashScreen | 1.19.0 / 1.2.0 |
 | Material Icons Extended | 1.7.8 |
 | Shizuku API / Provider | 13.1.5 |
-| MIUIX UI / Icons / Glass Icons / Preference / Blur / Glass / Material | 0.9.5-rc01 |
+| MIUIX UI / Icons / Preference / Blur / Glass / Material / Nav | 0.9.5-rc03 |
 | Calvin-LL/Reorderable | 3.1.0 |
 | DeviceCompat | 2.6 |
 | Microsoft Clarity Compose | 3.+ |
@@ -188,4 +191,4 @@ exTile/
 
 本项目基于 [GNU General Public License v3.0（GPL-3.0）](LICENSE) 开源。
 
-第三方库许可证见应用内「开源许可」页面（`LicensesActivity`）。
+第三方库许可证见应用内「设置 → 关于 → 文档」的「开源许可」页签（`DocsScreen` 的 `DocsTab.LICENSES`）。

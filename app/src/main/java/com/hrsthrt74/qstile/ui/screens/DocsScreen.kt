@@ -22,11 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hrsthrt74.qstile.DocsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.AppTopBar
 import com.hrsthrt74.qstile.ui.LocalAppTopBarGlass
@@ -81,10 +79,16 @@ enum class DocsTab(@StringRes val titleRes: Int, val assetName: String?) {
  * - 三个 Tab 的内容用横向淡入淡出 + 小幅平移切换，避免生硬整块替换。
  *
  * [rememberSaveable] 保存选中 Tab，旋转屏幕不会丢失当前页。
+ *
+ * 单 Activity 重构后本页不再是独立 Activity，而是由 `AppOverlayHost` 叠在主界面之上的
+ * 全屏覆盖层，因此「返回」通过 [onBack] 回调交给导航器出栈，
+ * 不再持有/操作 Activity（原来的 `(context as? DocsActivity)?.finish()`）。
+ *
+ * @param initialTab 打开时默认选中的 Tab
+ * @param onBack 返回回调（关闭本页、回到主界面）
  */
 @Composable
-fun DocsScreen(initialTab: DocsTab) {
-    val context = LocalContext.current
+fun DocsScreen(initialTab: DocsTab, onBack: () -> Unit) {
     val hapticFeedback = LocalHapticFeedback.current
 
     // 主题设置由 ExTileTheme 通过 LocalThemeSettings 同步提供（数据就绪后才组合到这里）
@@ -98,8 +102,10 @@ fun DocsScreen(initialTab: DocsTab) {
     val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
     val tabs = DocsTab.entries.map { stringResource(it.titleRes) }
 
-    // 记住初始 Tab；rememberSaveable 保证配置变更（旋转）后仍停留在原 Tab
-    var selectedTabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
+    // 记住初始 Tab；rememberSaveable 保证配置变更（旋转）后仍停留在原 Tab。
+    // key 传 initialTab：同一组合位置可能以不同 Tab 重新打开（先看隐私政策、再点用户协议），
+    // 不带 key 会从保存状态里恢复上一次的下标，导致打开的不是用户点的那一页
+    var selectedTabIndex by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
 
     Scaffold(
         topBar = {
@@ -115,7 +121,7 @@ fun DocsScreen(initialTab: DocsTab) {
                     // 返回按钮跟随顶栏形态切换图标（照搬官方 demo 的 BackNavigationIcon）：
                     // 玻璃态用细线 chevron（Normal 字重），经典态用粗一点的实心箭头（Demibold）。
                     // TopBarIconButton 自身还会把按钮容器切成 GlassIconButton / IconButton。
-                    TopBarIconButton(onClick = { (context as? DocsActivity)?.finish() }) {
+                    TopBarIconButton(onClick = onBack) {
                         if (LocalAppTopBarGlass.current) {
                             SymbolIcon(
                                 symbol = MiuixIcons.Symbol.ChevronBackward,

@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import com.hrsthrt74.qstile.DebugToolsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.DeviceProfile
@@ -104,8 +103,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
+/**
+ * 调试工具页。
+ *
+ * 单 Activity 重构后本页不再是独立 Activity，而是由 `AppOverlayHost` 叠在主界面之上的
+ * 全屏覆盖层，「返回」通过 [onBack] 回调交给导航器出栈。
+ *
+ * @param onBack 返回回调（关闭本页、回到主界面）
+ */
 @Composable
-fun DebugToolsScreen() {
+fun DebugToolsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val topAppBarState = rememberTopAppBarState()
@@ -202,7 +209,7 @@ fun DebugToolsScreen() {
                 progressive = glassStyle,
                 navigationIcon = {
                     // 返回按钮跟随顶栏形态切换图标，照搬官方 demo 的 BackNavigationIcon
-                    TopBarIconButton(onClick = { (context as? DebugToolsActivity)?.finish() }) {
+                    TopBarIconButton(onClick = onBack) {
                         if (LocalAppTopBarGlass.current) {
                             // 玻璃态：细线 chevron（与官方 demo 的导航返回按钮同一字形）
                             SymbolIcon(

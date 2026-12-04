@@ -82,8 +82,12 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        // Java 21：miuix-nav 的 `NavEntryBuilder.entry<T>` 是 reified inline 函数，
+        // 而该库自身按 JVM target 21 编译；工程侧低于 21 时 Kotlin 会直接拒绝内联
+        // （"Cannot inline bytecode built with JVM target 21 into bytecode ... target 11"）。
+        // minSdk 33 + AGP 9 的 D8 会把 Java 21 字节码正确 desugar，不影响运行。
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures {
         compose = true
@@ -127,6 +131,8 @@ dependencies {
     implementation(libs.miuix.blur)
     implementation(libs.miuix.glass)
     implementation(libs.miuix.material)
+    // 官方导航运行时：单 Activity 的子页面转场（NavDisplay + NavTransitions.MiuixDefault）
+    implementation(libs.miuix.nav)
     implementation(libs.reorderable)
     implementation(libs.devicecompat)
     implementation(libs.clarity.compose)

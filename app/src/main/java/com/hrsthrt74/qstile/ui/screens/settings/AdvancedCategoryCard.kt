@@ -1,6 +1,5 @@
 package com.hrsthrt74.qstile.ui.screens.settings
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hrsthrt74.qstile.DebugToolsActivity
 import com.hrsthrt74.qstile.ExTileApplication
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
@@ -35,6 +33,7 @@ import com.hrsthrt74.qstile.ui.components.ExpandableSettingsCard
 import com.hrsthrt74.qstile.ui.components.PreferenceLeadingIcon
 import com.hrsthrt74.qstile.ui.components.SheetState
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +90,9 @@ fun AdvancedCategoryCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    // 应用内导航器：.current 只能在 @Composable 上下文读取，
+    // 入口在 onClick 普通 lambda 里，故先取出供闭包捕获
+    val appNavigator = LocalAppNavigator.current
 
     // 创造模式开关的结果提示（开启 / 关闭都有系统写入，失败必须让用户知道）
     val creativeReadFailedToast = stringResource(R.string.settings_creative_read_failed)
@@ -298,12 +300,11 @@ fun AdvancedCategoryCard(
 
         // ===== 调试工具：从顶栏下沉到这里的常驻入口 =====
         // 顶栏那个入口由 SettingsScreen 用 BuildConfig.DEBUG 限定仅 debug 包显示，
-        // 这里不设限，release 包也能进调试页排查问题
+        // 这里不设限，release 包也能进调试页排查问题。
+        // 单 Activity 后调试页是应用内覆盖层，走导航器而不是 startActivity
         ArrowPreference(
             title = stringResource(R.string.debug_title),
-            onClick = {
-                context.startActivity(Intent(context, DebugToolsActivity::class.java))
-            },
+            onClick = { appNavigator?.openDebugTools() },
             startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Maintenance) }
         )
 

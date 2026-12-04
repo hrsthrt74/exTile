@@ -1,6 +1,5 @@
 package com.hrsthrt74.qstile.ui.components
 
-import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -34,8 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import com.hrsthrt74.qstile.DocsActivity
 import com.hrsthrt74.qstile.R
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.screens.DocsTab
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
@@ -77,8 +75,10 @@ private val DonateQrMaxWidth = 300.dp
  */
 @Composable
 fun DonateSheet(state: SheetState) {
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    // 应用内导航器：.current 只能在 @Composable 上下文读取，
+    // 用户协议链接的点击是普通 lambda，故先取出供闭包捕获
+    val appNavigator = LocalAppNavigator.current
     val themeSettings = LocalThemeSettings.current
     // 应用风格开关：true = Glass 全套组件，false = 经典组件
     val glassStyle = themeSettings.progressiveBlur
@@ -167,14 +167,10 @@ fun DonateSheet(state: SheetState) {
                                     ),
                                     linkInteractionListener = { link ->
                                         if (link is LinkAnnotation.Clickable) {
-                                            context.startActivity(
-                                                Intent(context, DocsActivity::class.java).putExtra(
-                                                    // EXTRA 以 String 形式传递（枚举序列化后 getStringExtra 取不到），
-                                                    // 与 OOBE 页的写法保持一致，避免点击被兜底为隐私政策。
-                                                    DocsActivity.EXTRA_TAB,
-                                                    DocsTab.TERMS_OF_SERVICE.name
-                                                )
-                                            )
+                                            // 单 Activity：文档页是应用内覆盖层，交给导航器打开「用户协议」Tab。
+                                            // 导航器经 CompositionLocal 下发，Sheet 内容即使被提升到根 Scaffold
+                                            // 渲染也仍在提供者的子树内，能正常拿到
+                                            appNavigator?.openDocs(DocsTab.TERMS_OF_SERVICE)
                                         }
                                     }
                                 )

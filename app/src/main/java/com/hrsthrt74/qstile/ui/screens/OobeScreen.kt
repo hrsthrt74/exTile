@@ -73,7 +73,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.hrsthrt74.qstile.DocsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.DeviceProfile
@@ -94,6 +93,7 @@ import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
 import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
 import com.hrsthrt74.qstile.ui.components.rememberPermissionState
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import kotlinx.coroutines.delay
@@ -218,7 +218,13 @@ fun OobeScreen(
 
     // 页面级返回：非弹窗场景，miuix 不提供，故手动注册。
     // 不在第 0 页时按系统返回键动画翻回上一页；第 0 页时不拦截（退出应用）。
-    BackHandler(enabled = pagerState.currentPage > 0) {
+    //
+    // 额外条件「没有子页面覆盖层」：本页 BackHandler 注册得比 MainApp 里
+    // 负责关闭覆盖层的那个**更晚**，BackHandler 是先注册后响应，
+    // 所以这里一旦 enabled，P1 点开《隐私政策》后按返回会先翻回 P0、文档页还压在上面。
+    // 覆盖层打开期间必须让出返回键。
+    val hasAppOverlay = LocalAppNavigator.current?.hasOverlay == true
+    BackHandler(enabled = pagerState.currentPage > 0 && !hasAppOverlay) {
         scope.launch {
             pagerState.animateScrollToPage(pagerState.currentPage - 1, animationSpec = pageChangeSpec)
         }
@@ -512,6 +518,9 @@ fun OobeScreen(
                     modifier = Modifier.size(24.dp)
                 )
 
+                // 应用内导航器：CompositionLocal 的 .current 只能在 @Composable 上下文读取，
+                // 而链接点击是普通 lambda，故先取出供闭包捕获
+                val appNavigator = LocalAppNavigator.current
                 // 统一的链接点击处理：根据 LinkAnnotation 的 tag 解析文档类型并打开 Docs 对应 Tab。
                 // 这里不再使用被弃用的 StringAnnotation + ClickableText，而是把点击行为与样式内嵌在
                 // LinkAnnotation.Clickable 中，由 Text 组件内部的 BasicText 自动渲染可点击区域并回调。
@@ -519,16 +528,10 @@ fun OobeScreen(
                     if (link is LinkAnnotation.Clickable) {
                         runCatching { DocsTab.valueOf(link.tag) }
                             .getOrNull()
-                            ?.let { tab ->
-                                context.startActivity(
-                                    Intent(context, DocsActivity::class.java).putExtra(
-                                        // 注意：EXTRA 以 String 形式传递（枚举序列化后 getStringExtra 取不到），
-                                        // 与 SettingsScreen 的写法保持一致，避免点击「用户协议」被兜底为隐私政策。
-                                        DocsActivity.EXTRA_TAB,
-                                        tab.name
-                                    )
-                                )
-                            }
+                            // 单 Activity：文档页是应用内覆盖层，把 Tab 直接交给导航器。
+                            // 原来那套 Intent + EXTRA_TAB 字符串传递（以及「枚举序列化后
+                            // getStringExtra 取不到」的坑）随 DocsActivity 一并删除
+                            ?.let { tab -> appNavigator?.openDocs(tab) }
                     }
                 }
 

@@ -16,7 +16,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
-import com.hrsthrt74.qstile.DocsActivity
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.components.ExpandableSettingsCard
 import com.hrsthrt74.qstile.ui.components.PreferenceIconEndPadding
@@ -26,6 +25,7 @@ import com.hrsthrt74.qstile.ui.components.PreferenceLeadingIcon
 import com.hrsthrt74.qstile.ui.components.QQ_GROUP_NUMBER
 import com.hrsthrt74.qstile.ui.components.QQ_GROUP_URL
 import com.hrsthrt74.qstile.ui.components.SheetState
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.viewmodel.SettingsViewModel
 import com.microsoft.clarity.modifiers.clarityUnmask
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -58,6 +58,9 @@ fun AboutCategoryCard(
     donateSheetState: SheetState,
 ) {
     val context = LocalContext.current
+    // 应用内导航器：.current 只能在 @Composable 上下文读取，
+    // 入口在 onClick 普通 lambda 里，故先取出供闭包捕获
+    val appNavigator = LocalAppNavigator.current
     // 版本号读不到时（PackageManager 异常）的兜底文案
     val unknownText = stringResource(R.string.common_unknown)
 
@@ -167,12 +170,11 @@ fun AboutCategoryCard(
 
         // 文档：隐私政策 / 用户协议 / 开源许可 统一入口，进入 Docs 页用 Tab 切换。
         // 原来的 summary 文案已上移为标题（三个文档名直接写进标题，比「查看文档」更明确），
-        // 故此处不再传 summary，标题即完整的入口说明
+        // 故此处不再传 summary，标题即完整的入口说明。
+        // 单 Activity 后文档页是应用内覆盖层，走导航器而不是 startActivity
         ArrowPreference(
             title = stringResource(R.string.settings_docs_title),
-            onClick = {
-                context.startActivity(Intent(context, DocsActivity::class.java))
-            },
+            onClick = { appNavigator?.openDocs() },
             startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.File) }
         )
 

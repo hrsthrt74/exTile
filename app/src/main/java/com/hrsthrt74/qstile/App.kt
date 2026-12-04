@@ -84,9 +84,15 @@ import com.hrsthrt74.qstile.ui.components.WhatsNewContent
 import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
+import com.hrsthrt74.qstile.ui.navigation.AppNavigator
+import com.hrsthrt74.qstile.ui.navigation.AppRoute
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.navigation.MainPagerState
+import com.hrsthrt74.qstile.ui.navigation.rememberAppNavigator
 import com.hrsthrt74.qstile.ui.navigation.rememberMainPagerState
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
+import com.hrsthrt74.qstile.ui.screens.DebugToolsScreen
+import com.hrsthrt74.qstile.ui.screens.DocsScreen
 import com.hrsthrt74.qstile.ui.screens.HomeScreen
 import com.hrsthrt74.qstile.ui.screens.OobeScreen
 import com.hrsthrt74.qstile.ui.screens.SettingsScreen
@@ -116,6 +122,9 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.All
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
@@ -164,7 +173,6 @@ fun MainApp(
     appReady: MutableState<Boolean>
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     // 预热 window insets：Compose 的 WindowInsets 是系统异步派发的，
     // 首次组合读取常为 0（官方文档 "Insets and Jetpack Compose phases"：insets
@@ -189,11 +197,45 @@ fun MainApp(
     // 放行 SplashScreen，启动画面无缝过渡到界面，不再闪纯色窗口背景帧
     appReady.value = true
 
-    // ===== 引导页 / 主界面：用 AnimatedContent 做交接动画 =====
-    // 两个分支必须放在同一个内容 lambda 里才谈得上动画，所以把原来
-    // `if (!oobeDone) { ...; return }` 的提前返回结构改成了目标状态驱动：
-    // - 引导页：淡出 + 轻微放大离场；
-    // - 主界面：延迟 100ms 再淡入 + 从 0.96 放大到 1（给退场让出一点时间，避免两边糊在一起）。
+    // ===== 单 Activity 子页面导航 =====
+    // 文档页 / 调试工具页原先是各自独立的 Activity，现在改为 miuix-nav 的导航目的地，
+    // 由 NavDisplay 叠在主界面之上渲染。关键收益：主界面留在返回栈底部、不销毁，
+    // Pager 选中页、各页滚动位置、编辑页删除模式等状态原样保留，返回时不会重新加载。
+    val appNavigator = rememberAppNavigator()
+
+    // 导航器下发给整棵树：设置页 / 设置分类卡 / OOBE / 打赏 Sheet 里的入口
+    // 都通过 LocalAppNavigator 打开子页面，不必层层传参
+    CompositionLocalProvider(LocalAppNavigator provides appNavigator) {
+        AppNavDisplay(
+            navigator = appNavigator,
+            oobeDone = oobeDone,
+            onRequestShizukuPermission = onRequestShizukuPermission,
+        )
+    }
+}
+
+/**
+ * 「引导页 ↔ 主界面」的交接门控。
+ *
+ * 从 [MainApp] 里抽出来，是为了让 [MainApp] 本体只负责「数据就绪 / 导航宿主」两件事：
+ * 两个分支必须位于同一个 [AnimatedContent] 的内容 lambda 内才谈得上交接动画，
+ * 原先 `if (!oobeDone) { ...; return }` 的提前返回结构做不到这一点。
+ *
+ * 动画语义：
+ * - 引导页：淡出 + 轻微放大离场；
+ * - 主界面：延迟 100ms 再淡入 + 从 0.96 放大到 1（给退场让出一点时间，避免两边糊在一起）。
+ *
+ * @param oobeDone 引导是否已完成（OOBE 完成标志的快照，非 null）
+ * @param onRequestShizukuPermission Shizuku 权限请求入口
+ */
+@Composable
+private fun OobeGate(
+    oobeDone: Boolean,
+    onRequestShizukuPermission: ((Boolean) -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     AnimatedContent(
         targetState = oobeDone,
         transitionSpec = {
@@ -237,6 +279,69 @@ fun MainApp(
             }
         } else {
             MainContent(onRequestShizukuPermission = onRequestShizukuPermission)
+        }
+    }
+}
+
+/**
+ * 单 Activity 的导航宿主：用 miuix-nav 的 [NavDisplay] 渲染返回栈。
+ *
+ * 转场直接用库的默认预设 `NavTransitions.MiuixDefault`（不传 `transition` 即为它）：
+ * - 进入的页面从末端整屏滑入，位移对 `d` 线性（预测式返回时 1:1 跟手）；
+ * - 被覆盖的页面向起始侧视差 1/4 屏宽，并轻微变暗（alpha 0.9）；
+ * - 系统返回键与边缘滑动返回共用同一套几何，支持预测式返回；
+ * - 层间的圆角裁剪与暗色 scrim 是正交的 [NavDisplayEffects] 层，这里只补一个
+ *   「跟随设备屏幕圆角」，观感与 HyperOS 原生页面切换一致。
+ *
+ * 输入穿透不需要额外处理：`NavDisplay` 给每个 entry 层都挂了 OpaqueInputModifier
+ * （参与命中测试但不消费事件），子页面的空白区域不会把点击漏给下层主界面。
+ *
+ * @param navigator 导航器（提供返回栈与出栈入口）
+ * @param oobeDone 引导是否已完成
+ * @param onRequestShizukuPermission Shizuku 权限请求入口
+ */
+@Composable
+private fun AppNavDisplay(
+    navigator: AppNavigator,
+    oobeDone: Boolean,
+    onRequestShizukuPermission: ((Boolean) -> Unit) -> Unit,
+) {
+    // 设备屏幕圆角（API 31+ 读 RoundedCorner，否则回退 framework dimen，平面屏为 0.dp）。
+    // 传给 effects 后，滑动中的页面会按真实屏幕圆角裁剪，而不是一条硬直边
+    val screenCornerRadius = rememberNavSystemCornerRadius()
+
+    NavDisplay(
+        navController = navigator.controller,
+        modifier = Modifier.fillMaxSize(),
+        effects = NavDisplayEffects(cornerClipRadius = screenCornerRadius),
+    ) {
+        // 栈底：引导页 / 主界面（两者由 OobeGate 内部的 AnimatedContent 做交接）
+        entry<AppRoute.Main> {
+            OobeGate(
+                oobeDone = oobeDone,
+                onRequestShizukuPermission = onRequestShizukuPermission,
+            )
+        }
+
+        entry<AppRoute.Docs> { route ->
+            DocsScreen(
+                initialTab = route.tab,
+                onBack = { navigator.pop() },
+            )
+        }
+
+        entry<AppRoute.DebugTools> {
+            // 根 Scaffold：DebugToolsScreen 的三个 AppBottomSheet 声明在它自己页面
+            // Scaffold 之外，而 miuix 的玻璃 Sheet 依赖 Scaffold 下发的 LocalDialogStates
+            // 才能渲染；缺了这层，Sheet 会注册进一份没人渲染的默认列表，
+            // 表现为「点了没反应、也没有任何报错」。
+            // 原 DebugToolsActivity 就是为此包了这层，迁移时保持原样。
+            MiuixScaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0),
+            ) {
+                DebugToolsScreen(onBack = { navigator.pop() })
+            }
         }
     }
 }

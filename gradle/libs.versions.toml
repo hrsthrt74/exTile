@@ -61,6 +61,11 @@ miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", v
 # miuix-material：0.9.5 从原 miuix-shader 改名而来，isRuntimeShaderSupported 等运行时能力检测已迁移到此处。
 # PageUtils 直接 import 了 material 包，故显式声明（虽经 miuix-glass 传递亦可）。
 miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material-android", version.ref = "miuix" }
+# miuix-nav：官方导航运行时（NavController / NavBackStack / NavDisplay + NavTransitions 转场预设）。
+# 自成一体、不传递其它 miuix 模块，故必须显式声明。单 Activity 的子页面转场用它：
+# 默认预设 NavTransitions.MiuixDefault 就是 HyperOS 的「右滑入 + 下层 1/4 视差 + 暗色 scrim」，
+# 并自带预测式返回（跟手）与边缘滑动返回，比手写 AnimatedContent 更接近系统观感。
+miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav-android", version.ref = "miuix" }
 androidx-navigationevent-compose = { group = "androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationeventCompose" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 devicecompat = { module = "com.github.getActivity:DeviceCompat", version.ref = "devicecompat" }
