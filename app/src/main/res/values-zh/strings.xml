@@ -343,8 +343,10 @@
     <string name="home_stats_title">使用统计</string>
     <!-- 累计使用次数后面的单位 -->
     <string name="home_stats_unit_times">次</string>
-    <!-- 柱状图上方的小标题，%1$d = 天数 -->
-    <string name="home_stats_recent_days">最近 %1$d 天</string>
+    <!-- 累计使用次数的前缀（与后面的「次」一起夹住大号数字） -->
+    <string name="home_stats_total_prefix">共</string>
+    <!-- 热力图上方的小标题，%1$d = 天数 -->
+    <string name="home_stats_recent_days">最近 %1$d 天热力图</string>
     <!-- 反馈卡片的标题与正文：正文按语言分流，简中引导进 QQ 群，其他语言引导去 GitHub Issues -->
     <string name="home_feedback_title">反馈</string>
     <string name="home_feedback_summary">遇到问题或有想法？点击加入 QQ 群~</string>

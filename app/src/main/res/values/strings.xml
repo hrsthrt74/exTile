@@ -342,7 +342,8 @@
     <string name="home_no_shizuku_toast">Shizuku app not found</string>
     <string name="home_stats_title">Usage stats</string>
     <string name="home_stats_unit_times">times</string>
-    <string name="home_stats_recent_days">Last %1$d days</string>
+    <string name="home_stats_total_prefix">Total</string>
+    <string name="home_stats_recent_days">Last %1$d days heatmap</string>
     <!-- 反馈卡片的标题与正文：正文按语言分流，简中引导进 QQ 群，其他语言引导去 GitHub Issues -->
     <string name="home_feedback_title">Feedback</string>
     <string name="home_feedback_summary">Found a problem or have an idea? Tap here to report it on GitHub Issues.</string>

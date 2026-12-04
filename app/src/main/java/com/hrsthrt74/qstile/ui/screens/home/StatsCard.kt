@@ -87,7 +87,7 @@ internal fun StatsCard(stats: TileStats) {
                 )
             }
 
-            // 「最近 10 天」与累计次数同一行：左侧说明、右侧数值，三者按基线对齐
+            // 「最近 10 天热力图」与累计次数同一行：左侧说明、右侧数值，三者按基线对齐
             // 注意：这一行紧贴标题行，中间不插间距（用户要求去掉）。
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -96,8 +96,16 @@ internal fun StatsCard(stats: TileStats) {
                     color = colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.alignByBaseline()
                 )
-                // 把右侧「数值 + 单位」顶到行的末端
+                // 把右侧「共 + 数值 + 单位」顶到行的末端
                 Spacer(modifier = Modifier.weight(1f))
+                // 前缀「共」用与单位同级的浅色小字，让中间的大号数字保持唯一视觉焦点
+                Text(
+                    text = stringResource(R.string.home_stats_total_prefix),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.alignByBaseline()
+                )
+                Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = totalText,
                     // 比标题小一号（title2 = 24sp），不再用撑满视线的大号数字
