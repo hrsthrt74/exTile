@@ -76,9 +76,14 @@ suspend fun awaitStartupFrames(frames: Int = 3) {
 
 /**
  * 创建并记住一个可供玻璃组件（GlassTopAppBar / GlassNavigationBar / GlassNavigationRail）
- * 采样背景的 [LayerBackdrop]。写法与 miuix 官方 demo 的 `rememberBlurBackdrop()` 完全一致：
+ * 采样背景的 [LayerBackdrop]。写法与 miuix 官方 demo 的 `rememberBlurBackdrop()` 一致：
  * - 未开启模糊开关或 RuntimeShader 不支持时直接返回 null，组件退回纯色降级
  * - 捕获内容前先绘制表面色作为底色，保证滚动内容不满屏时背景一致
+ *
+ * miuix 0.9.5-rc06 起 `rememberLayerBackdrop` 删除了 `onDraw: ContentDrawScope.() -> Unit`
+ * 参数（库内部统一走「录制层 + backgroundColor + onDrawUnderlay」，并借此做自采样检测）。
+ * 原来靠 `onDraw` 画底色 + `drawContent()` 的写法要改成 `backgroundColor = surfaceColor`：
+ * 官方实现会在录制内容前用该颜色铺满，语义等价且保持单次录制。
  *
  * @param enabled 模糊总开关，关闭时返回 null，组件退回纯色
  */
@@ -86,10 +91,7 @@ suspend fun awaitStartupFrames(frames: Int = 3) {
 fun rememberBlurBackdrop(enabled: Boolean = true): LayerBackdrop? {
     if (!enabled || !isRuntimeShaderSupported()) return null
     val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = surfaceColor)
 }
 
 /**
