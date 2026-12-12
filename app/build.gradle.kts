@@ -62,6 +62,11 @@ android {
         versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // 构建时间：崩溃报告（CrashHandler）的 Build Time 字段用它。
+        // 用户反馈闪退时，靠它能区分「是哪个批次打出来的包」——
+        // versionName 只到版本号粒度，同一个版本可能对应多次本地/CI 构建。
+        buildConfigField("long", "BUILD_TIMESTAMP_MS", "${System.currentTimeMillis()}L")
     }
 
     buildTypes {
@@ -69,8 +74,12 @@ android {
             // 调试包使用独立的 applicationId 后缀，使 debug 与 release 可以同时安装在同一台设备上，
             // 且两者的数据目录、Shizuku 授权、磁贴配置互不干扰。
             applicationIdSuffix = ".debug"
+            // 变体名写进崩溃报告：release 开了混淆，堆栈里的类名是重命名后的，
+            // 必须知道该用哪个变体的 mapping.txt 才能还原。
+            buildConfigField("String", "APP_VARIANT_NAME", "\"debug\"")
         }
         release {
+            buildConfigField("String", "APP_VARIANT_NAME", "\"release\"")
             isMinifyEnabled = true
             isShrinkResources = true
             // 挂载上面的签名配置，使 assembleRelease 直接产出已签名的 APK

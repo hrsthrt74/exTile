@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hjq.device.compat.DeviceOs
+import com.hrsthrt74.qstile.BuildConfig
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.shizuku.SecureSettingsHelper
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,15 @@ object ConfigRepository {
     private val CLARITY_CONSENT = booleanPreferencesKey("clarity_consent")
     /** 自动检查更新开关 key（默认关闭） */
     private val AUTO_CHECK_UPDATE = booleanPreferencesKey("auto_check_update")
+
+    /**
+     * 「调试日志」开关 key。
+     *
+     * 只控制 D 级明细日志（磁贴读写、权限流程、Shizuku 绑定等）是否输出与落盘；
+     * W / E 级日志和崩溃报告**始终**记录，与本开关无关——用户报「闪退了」时，
+     * 手机里必须有证据可交。默认值按构建类型：debug 包默认开、release 包默认关。
+     */
+    private val DEBUG_LOGGING = booleanPreferencesKey("debug_logging")
 
     /**
      * 平板固定磁贴预设 key（0 = WLAN+蓝牙，1 = WLAN+移动数据）。
@@ -602,6 +612,45 @@ object ConfigRepository {
     suspend fun saveAutoCheckUpdate(context: Context, enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[AUTO_CHECK_UPDATE] = enabled
+        }
+    }
+
+    // ==================== 调试日志 ====================
+
+    /**
+     * 获取「调试日志」开关状态流。
+     *
+     * 默认值按构建类型：debug 包默认开启（开发时不必先去翻开关），
+     * release 包默认关闭（普通用户不需要满屏细节，也少写点内容到磁盘）。
+     *
+     * @param context Context
+     * @return 开关状态流
+     */
+    fun getDebugLoggingFlow(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[DEBUG_LOGGING] ?: BuildConfig.DEBUG
+        }
+    }
+
+    /**
+     * 获取「调试日志」开关状态（挂起函数，一次性读取）。
+     *
+     * 供 [com.hrsthrt74.qstile.ExTileApplication] 在 DataStore 尚未派发首帧时
+     * 做一次即时校正使用。
+     */
+    suspend fun getDebugLogging(context: Context): Boolean = getDebugLoggingFlow(context).first()
+
+    /**
+     * 保存「调试日志」开关状态。
+     *
+     * 写入后由 [com.hrsthrt74.qstile.ExTileApplication] 的订阅把值推进
+     * [com.hrsthrt74.qstile.AppLog.debugEnabled]，进程内即时生效、无需重启。
+     *
+     * @param enabled true 表示额外输出 D 级明细日志
+     */
+    suspend fun saveDebugLogging(context: Context, enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[DEBUG_LOGGING] = enabled
         }
     }
 

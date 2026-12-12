@@ -14,6 +14,14 @@ import com.hrsthrt74.qstile.ICommandService
  * 的标准 Android Service，并通过 `onBind()` 拿到 AIDL binder。
  * 因此这里必须继承 [Service] 并重写 [onBind]，否则绑定必然失败
  * （表现为 "cannot bind UserService" / `onServiceConnected` 永不回调）。
+ *
+ * **本类刻意保持 `android.util.Log`、不用 [com.hrsthrt74.qstile.AppLog]**：
+ * UserService 运行在 Shizuku 拉起的**独立进程**（`processNameSuffix("command")`）里，
+ * 那里再建一份 LogStore 就会有两个进程对同一个 `app-*.log` 追加写入——
+ * 各自的缓冲刷新时机不可控，可能把彼此的半行拼在一起、也会打乱时间线。
+ * 命令执行日志只走 Logcat（`adb logcat -s CommandService`）即可；
+ * 需要进日志文件的那一层是调用方 [SecureSettingsHelper]，它在本进程里，
+ * 已经把「走哪条通道、结果如何」完整记下来了。
  */
 class CommandService : Service() {
 

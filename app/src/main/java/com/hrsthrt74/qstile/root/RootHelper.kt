@@ -1,7 +1,7 @@
 package com.hrsthrt74.qstile.root
 
 import android.content.Context
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -63,7 +63,7 @@ object RootHelper {
                 output != null && output.contains("uid=0")
             }.getOrDefault(false)
         }
-        Log.d(TAG, "isRootAvailable probe result: $result")
+        AppLog.d(TAG, "isRootAvailable probe result: $result")
         cachedResult = result
         return result
     }
@@ -80,7 +80,7 @@ object RootHelper {
      */
     suspend fun executeCommand(command: String): String? = withContext(Dispatchers.IO) {
         runCatching { executeCommandInternal(command) }
-            .onFailure { Log.e(TAG, "executeCommand failed: $command", it) }
+            .onFailure { AppLog.e(TAG, "executeCommand failed: $command", it) }
             .getOrNull()
     }
 
@@ -94,7 +94,7 @@ object RootHelper {
     suspend fun grantWriteSecureSettings(context: Context): Boolean {
         val command = "pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
         val result = executeCommand(command)
-        Log.d(TAG, "grantWriteSecureSettings result: $result")
+        AppLog.d(TAG, "grantWriteSecureSettings result: $result")
         // pm grant 成功时 shell 无输出（空串也算成功），失败时以 "ERROR" 开头
         return result != null && !result.startsWith("ERROR")
     }
@@ -111,14 +111,14 @@ object RootHelper {
             val exited = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!exited) {
                 process.destroyForcibly()
-                Log.w(TAG, "executeCommand timeout: $command")
+                AppLog.w(TAG, "executeCommand timeout: $command")
                 return "ERROR: timeout"
             }
             val output = process.inputStream.bufferedReader().readText().trim()
             val error = process.errorStream.bufferedReader().readText().trim()
-            Log.d(TAG, "executeCommand($command): $output")
+            AppLog.d(TAG, "executeCommand($command): $output")
             if (error.isNotEmpty()) {
-                Log.e(TAG, "Command error: $error")
+                AppLog.e(TAG, "Command error: $error")
             }
             // 与 CommandService 的返回约定一致：退出码非 0 时把 stderr 以 "ERROR" 前缀带回
             return if (process.exitValue() == 0) output else "ERROR: $error"

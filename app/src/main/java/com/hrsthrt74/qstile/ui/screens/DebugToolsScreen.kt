@@ -73,6 +73,7 @@ import com.hrsthrt74.qstile.ui.components.WhatsNewSheet
 import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
 import com.hrsthrt74.qstile.ui.components.rememberSheetState
 import com.hrsthrt74.qstile.ui.components.rememberTileIcon
+import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import kotlinx.coroutines.delay
@@ -167,6 +168,10 @@ fun DebugToolsScreen(onBack: () -> Unit) {
 
     // 设备能力快照（isXiaomi/isTablet/SDK 等一次性采集并缓存，见 DeviceProfile）
     val profile = remember { DeviceProfile.from(context) }
+
+    // 应用内导航器：在 Composable 上下文取一次局部变量，供 onClick 这类普通 lambda 捕获
+    // （LocalAppNavigator.current 是 @Composable 读取，直接在回调里读会编译不过）
+    val navigator = LocalAppNavigator.current
 
     // 获取可用的系统磁贴（排除已添加的和第三方磁贴）
     // xiaomiChinaOverride 参与 key：切换「模拟外版小米」后要重算（vowifi1 / vowifi2 是否出现）
@@ -325,6 +330,10 @@ fun DebugToolsScreen(onBack: () -> Unit) {
                                     Privilege.hasAnyChannel(context)
                                 }
                             },
+                            // 打开「日志」页：查看占用、开关调试日志、导出 / 清空。
+                            // 入口只放在这里（不放进设置页）：它属于「出问题了要交日志」的排查路径，
+                            // 普通用户不需要看到
+                            stringResource(R.string.logs_title) to { navigator?.openLogs() },
                         )
 
                         actions.forEach { (title, onAction) ->

@@ -475,4 +475,36 @@
     <string name="debug_title">调试工具</string>
     <string name="docs_title">Docs</string>
 
+    <!-- ===== 日志页 logs_ ===== -->
+    <string name="logs_title">日志</string>
+    <string name="logs_section_record">记录</string>
+    <string name="logs_debug_title">调试日志</string>
+    <string name="logs_debug_summary">额外记录磁贴读写、权限流程等详细日志，切换后即时生效</string>
+    <string name="logs_section_status">状态</string>
+    <string name="logs_counting">正在统计日志…</string>
+    <string name="logs_count_failed">统计失败</string>
+    <string name="logs_total_size">占用空间</string>
+    <string name="logs_total_size_summary">日志文件总大小</string>
+    <string name="logs_file_count">日志文件</string>
+    <string name="logs_file_count_summary">崩溃报告始终记录，不受开关控制</string>
+    <string name="logs_file_count_value">%1$d 个</string>
+    <string name="logs_section_export">导出</string>
+    <string name="logs_share">分享日志</string>
+    <string name="logs_share_summary">合并全部日志，通过分享面板发送</string>
+    <string name="logs_save_local">保存到本地</string>
+    <string name="logs_save_local_summary">合并全部日志，另存为 log 文件</string>
+    <string name="logs_clear">清空日志</string>
+    <string name="logs_exporting">正在导出…</string>
+    <string name="logs_clear_dialog_title">清空日志</string>
+    <string name="logs_clear_dialog_summary">将删除全部运行日志与崩溃报告，无法恢复。</string>
+    <string name="logs_hint">崩溃报告始终记录（最多保留 10 份）。运行日志保留最近 3 天。开关开启期间，清空后新日志会立即重新记录。日志写入前会自动抹掉敏感信息。</string>
+    <string name="logs_toast_cleared">日志已清空</string>
+    <string name="logs_toast_clear_failed">清空失败，请稍后重试</string>
+    <string name="logs_toast_saved">已保存</string>
+    <string name="logs_toast_save_failed">保存失败</string>
+    <string name="logs_toast_export_failed">导出失败，请稍后重试</string>
+
+    <string name="settings_section_logs">日志</string>
+    <string name="settings_logs_manage_title">日志管理</string>
+
 </resources>

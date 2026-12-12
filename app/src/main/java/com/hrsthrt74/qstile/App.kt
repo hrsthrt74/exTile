@@ -94,6 +94,7 @@ import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.screens.DebugToolsScreen
 import com.hrsthrt74.qstile.ui.screens.DocsScreen
 import com.hrsthrt74.qstile.ui.screens.HomeScreen
+import com.hrsthrt74.qstile.ui.screens.LogsScreen
 import com.hrsthrt74.qstile.ui.screens.OobeScreen
 import com.hrsthrt74.qstile.ui.screens.SettingsScreen
 import com.hrsthrt74.qstile.ui.screens.TileConfigScreen
@@ -341,6 +342,17 @@ private fun AppNavDisplay(
                 contentWindowInsets = WindowInsets(0),
             ) {
                 DebugToolsScreen(onBack = { navigator.pop() })
+            }
+        }
+
+        // 日志页：与调试工具页同理——页面级的确认弹窗声明在本页 Scaffold 之外，
+        // 需要这层根 Scaffold 下发 LocalDialogStates 才能渲染（缺了会「点了没反应、无报错」）
+        entry<AppRoute.Logs> {
+            MiuixScaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0),
+            ) {
+                LogsScreen(onBack = { navigator.pop() })
             }
         }
     }

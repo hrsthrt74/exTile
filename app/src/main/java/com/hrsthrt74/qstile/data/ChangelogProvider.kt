@@ -1,7 +1,7 @@
 package com.hrsthrt74.qstile.data
 
 import android.content.Context
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 
 /**
  * 一节更新日志（对应 CHANGELOG.md 里的一个 `## 版本号` 小节）。
@@ -92,7 +92,7 @@ object ChangelogProvider {
     private fun readAsset(context: Context, assetName: String): String? = try {
         context.assets.open(assetName).bufferedReader().use { it.readText() }
     } catch (e: Exception) {
-        Log.w(TAG, "读取内置更新日志失败：$assetName", e)
+        AppLog.w(TAG, "读取内置更新日志失败：$assetName", e)
         null
     }
 

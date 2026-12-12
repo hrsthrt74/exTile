@@ -44,12 +44,23 @@ sealed interface AppRoute : NavKey {
     /** 调试工具页。 */
     data object DebugTools : AppRoute
 
+    /**
+     * 日志页（本地日志的开关 / 占用 / 导出 / 清空）。
+     *
+     * 挂在调试工具页的入口上：它服务的对象是「出问题了要交日志」的排查场景，
+     * 与调试工具同属一个心智（普通用户完全不必进来）。
+     */
+    data object Logs : AppRoute
+
     companion object {
         /** 文档页路由前缀，完整形式形如 `docs:PRIVACY_POLICY`。 */
         private const val KEY_DOCS = "docs"
 
         /** 调试工具页路由，无参数。 */
         private const val KEY_DEBUG = "debug"
+
+        /** 日志页路由，无参数。 */
+        private const val KEY_LOGS = "logs"
 
         /** 主界面路由。 */
         private const val KEY_MAIN = "main"
@@ -67,6 +78,7 @@ sealed interface AppRoute : NavKey {
         fun encode(route: AppRoute): String = when (route) {
             is Docs -> "$KEY_DOCS$SEPARATOR${route.tab.name}"
             DebugTools -> KEY_DEBUG
+            Logs -> KEY_LOGS
             Main -> KEY_MAIN
         }
 
@@ -79,6 +91,7 @@ sealed interface AppRoute : NavKey {
         fun decode(value: String): AppRoute? {
             if (value == KEY_MAIN) return Main
             if (value == KEY_DEBUG) return DebugTools
+            if (value == KEY_LOGS) return Logs
             if (!value.startsWith("$KEY_DOCS$SEPARATOR")) return null
             val tabName = value.substringAfter(SEPARATOR)
             val tab = DocsTab.entries.firstOrNull { it.name == tabName } ?: return null
@@ -147,6 +160,9 @@ class AppNavigator internal constructor(internal val controller: NavController) 
 
     /** 打开调试工具页。 */
     fun openDebugTools() = push(AppRoute.DebugTools)
+
+    /** 打开日志页。 */
+    fun openLogs() = push(AppRoute.Logs)
 }
 
 /**

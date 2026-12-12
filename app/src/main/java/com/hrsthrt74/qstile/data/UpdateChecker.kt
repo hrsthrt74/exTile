@@ -1,7 +1,7 @@
 package com.hrsthrt74.qstile.data
 
 import android.content.Context
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -120,9 +120,9 @@ object UpdateChecker {
         val result = checkForUpdate(context)
         when (result) {
             is UpdateCheckState.Available ->
-                Log.i(TAG, "自动检查发现新版本：${result.latestVersion}")
+                AppLog.d(TAG, "自动检查发现新版本：${result.latestVersion}")
             // 静默：无更新 / 暂无发布 / 失败都不弹任何提示
-            else -> Log.i(TAG, "自动检查完成（静默）：$result")
+            else -> AppLog.d(TAG, "自动检查完成（静默）：$result")
         }
     }
 
@@ -139,7 +139,7 @@ object UpdateChecker {
             withContext(Dispatchers.IO) { fetchLatestRelease(context) }
         } catch (e: Exception) {
             // 检查更新是尽力而为的能力，任何异常（断网 / 解析失败等）都归为失败，不向外抛
-            Log.w(TAG, "检查更新失败", e)
+            AppLog.w(TAG, "检查更新失败", e)
             UpdateCheckState.Failed
         }
         _state.value = result

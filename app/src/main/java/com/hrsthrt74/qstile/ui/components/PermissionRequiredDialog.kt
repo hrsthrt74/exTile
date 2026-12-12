@@ -1,6 +1,6 @@
 package com.hrsthrt74.qstile.ui.components
 
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,7 +101,7 @@ class PermissionRequiredState {
             action()
         } catch (e: Exception) {
             // 业务内部异常同样按失败处理：弹窗保持打开，用户还能再试
-            Log.e(TAG, "retry action threw", e)
+            AppLog.e(TAG, "retry action threw", e)
             false
         } finally {
             isRetrying = false

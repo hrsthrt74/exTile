@@ -6,7 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.provider.Settings
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import com.hrsthrt74.qstile.BuildConfig
 import com.hrsthrt74.qstile.ICommandService
 import com.hrsthrt74.qstile.root.RootHelper
@@ -28,13 +28,13 @@ object SecureSettingsHelper {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             commandService = ICommandService.Stub.asInterface(service)
             isBound = true
-            Log.d(TAG, "CommandService connected")
+            AppLog.d(TAG, "CommandService connected")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             commandService = null
             isBound = false
-            Log.d(TAG, "CommandService disconnected")
+            AppLog.d(TAG, "CommandService disconnected")
         }
     }
 
@@ -54,7 +54,7 @@ object SecureSettingsHelper {
 
             Shizuku.bindUserService(userServiceArgs, serviceConnection)
         } catch (e: Exception) {
-            Log.e(TAG, "bindService failed", e)
+            AppLog.e(TAG, "bindService failed", e)
         }
     }
 
@@ -71,7 +71,7 @@ object SecureSettingsHelper {
             commandService = null
             isBound = false
         } catch (e: Exception) {
-            Log.e(TAG, "unbindService failed", e)
+            AppLog.e(TAG, "unbindService failed", e)
         }
     }
 
@@ -85,11 +85,11 @@ object SecureSettingsHelper {
         // bindUserService 必然无法连接（未授权时 onServiceConnected 永远不会回调），
         // 若直接进入下面的等待循环会白白空转 10 秒（100×100ms），必须提前放弃。
         if (!ShizukuHelper.isShizukuRunning()) {
-            Log.w(TAG, "ensureBound aborted: Shizuku is not running")
+            AppLog.w(TAG, "ensureBound aborted: Shizuku is not running")
             return@withContext false
         }
         if (!ShizukuHelper.checkPermission()) {
-            Log.w(TAG, "ensureBound aborted: Shizuku permission not granted")
+            AppLog.w(TAG, "ensureBound aborted: Shizuku permission not granted")
             return@withContext false
         }
         // 已绑定则直接返回成功
@@ -105,7 +105,7 @@ object SecureSettingsHelper {
         }
         if (!isBound) {
             // 超时/失败时打印诊断，便于区分「绑定被拒」与「绑定过慢」
-            Log.e(
+            AppLog.e(
                 TAG,
                 "ensureBound failed. isBound=$isBound " +
                     "shizukuRunning=${ShizukuHelper.isShizukuRunning()} " +
@@ -129,11 +129,11 @@ object SecureSettingsHelper {
             try {
                 val directResult = Settings.Secure.getString(context.contentResolver, SYSUI_QS_TILES)
                 if (directResult != null) {
-                    Log.d(TAG, "getSysuiQsTiles via API: $directResult")
+                    AppLog.d(TAG, "getSysuiQsTiles via API: $directResult")
                     return@withContext directResult
                 }
             } catch (e: SecurityException) {
-                Log.w(TAG,
+                AppLog.w(TAG,
                     "Direct read failed: " +
                             "writeSecure=${ShizukuHelper.hasWriteSecureSettingsPermission(context)} " +
                             "shizukuPerm=${runCatching { Shizuku.checkSelfPermission() }.getOrNull()} " +
@@ -154,12 +154,12 @@ object SecureSettingsHelper {
             if (ShizukuHelper.isShizukuRunning()) {
                 // 使用 Shizuku 特权执行读取，规避 targetSdkVersion=34+ 的系统限制。
                 val result = executeCommand("settings get secure $SYSUI_QS_TILES")
-                Log.d(TAG, "getSysuiQsTiles via Shizuku command: $result")
+                AppLog.d(TAG, "getSysuiQsTiles via Shizuku command: $result")
                 if (result != null && !result.startsWith("ERROR") && result != "null") {
                     return@withContext result
                 }
             } else {
-                Log.w(TAG, "Shizuku is not running")
+                AppLog.w(TAG, "Shizuku is not running")
             }
 
             // 3. 兜底：Shizuku 不可用（或读取失败）时尝试 Root 读取。
@@ -168,7 +168,7 @@ object SecureSettingsHelper {
             //    Root 可用性已由权限状态控制器（PermissionState）在前台预先探测并缓存。
             if (RootHelper.isRootAvailable(probe = false)) {
                 val rootResult = RootHelper.executeCommand("settings get secure $SYSUI_QS_TILES")
-                Log.d(TAG, "getSysuiQsTiles via Root command: $rootResult")
+                AppLog.d(TAG, "getSysuiQsTiles via Root command: $rootResult")
                 if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
                     return@withContext rootResult
                 }
@@ -176,7 +176,7 @@ object SecureSettingsHelper {
 
             null
         } catch (e: Exception) {
-            Log.e(TAG, "getSysuiQsTiles failed", e)
+            AppLog.e(TAG, "getSysuiQsTiles failed", e)
             null
         }
     }
@@ -197,17 +197,17 @@ object SecureSettingsHelper {
             try {
                 val direct = Settings.Secure.getString(context.contentResolver, key)
                 if (direct != null) {
-                    Log.d(TAG, "getSecureSetting($key) via API: $direct")
+                    AppLog.d(TAG, "getSecureSetting($key) via API: $direct")
                     return@withContext direct
                 }
             } catch (e: SecurityException) {
-                Log.w(TAG, "Direct read failed for $key, fallback to Shizuku", e)
+                AppLog.w(TAG, "Direct read failed for $key, fallback to Shizuku", e)
             }
 
             // 2. Shizuku 命令兜底（Android 14+ 对部分 secure 项限制了直接读取）
             if (ShizukuHelper.isShizukuRunning()) {
                 val result = executeCommand("settings get secure $key")
-                Log.d(TAG, "getSecureSetting($key) via Shizuku command: $result")
+                AppLog.d(TAG, "getSecureSetting($key) via Shizuku command: $result")
                 if (result != null && !result.startsWith("ERROR") && result != "null") {
                     return@withContext result
                 }
@@ -216,7 +216,7 @@ object SecureSettingsHelper {
             // 3. Root 兜底
             if (RootHelper.isRootAvailable(probe = false)) {
                 val rootResult = RootHelper.executeCommand("settings get secure $key")
-                Log.d(TAG, "getSecureSetting($key) via Root command: $rootResult")
+                AppLog.d(TAG, "getSecureSetting($key) via Root command: $rootResult")
                 if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
                     return@withContext rootResult
                 }
@@ -224,7 +224,7 @@ object SecureSettingsHelper {
 
             null
         } catch (e: Exception) {
-            Log.e(TAG, "getSecureSetting($key) failed", e)
+            AppLog.e(TAG, "getSecureSetting($key) failed", e)
             null
         }
     }
@@ -240,22 +240,22 @@ object SecureSettingsHelper {
             // 1. 优先直接写入（需要 WRITE_SECURE_SETTINGS；已授权则直接成功，无需 Shizuku）
             try {
                 val success = Settings.Secure.putString(context.contentResolver, SYSUI_QS_TILES, value)
-                Log.d(TAG, "setSysuiQsTiles via API: $success")
+                AppLog.d(TAG, "setSysuiQsTiles via API: $success")
                 if (success) {
                     return@withContext true
                 }
             } catch (e: SecurityException) {
-                Log.w(TAG, "Direct write failed, fallback to Shizuku")
+                AppLog.w(TAG, "Direct write failed, fallback to Shizuku")
             }
 
             // 2. 兜底一：Shizuku（运行 + 已授权 + 服务绑定成功）
             if (ShizukuHelper.isShizukuRunning() && ensureBound()) {
                 // 使用 Shizuku 特权执行写入
                 val result = executeCommand("settings put secure $SYSUI_QS_TILES $value")
-                Log.d(TAG, "setSysuiQsTiles via Shizuku: $result")
+                AppLog.d(TAG, "setSysuiQsTiles via Shizuku: $result")
                 if (result == null || !result.startsWith("ERROR")) return@withContext true
             } else {
-                Log.w(TAG, "Shizuku unavailable, fallback to Root")
+                AppLog.w(TAG, "Shizuku unavailable, fallback to Root")
             }
 
             // 3. 兜底二：Root（只读缓存，不主动探测 su）
@@ -264,13 +264,13 @@ object SecureSettingsHelper {
             //    一句「写入失败，请检查权限」。
             if (RootHelper.isRootAvailable(probe = false)) {
                 val rootResult = RootHelper.executeCommand("settings put secure $SYSUI_QS_TILES $value")
-                Log.d(TAG, "setSysuiQsTiles via Root: $rootResult")
+                AppLog.d(TAG, "setSysuiQsTiles via Root: $rootResult")
                 return@withContext rootResult != null && !rootResult.startsWith("ERROR")
             }
 
             false
         } catch (e: Exception) {
-            Log.e(TAG, "setSysuiQsTiles failed", e)
+            AppLog.e(TAG, "setSysuiQsTiles failed", e)
             false
         }
     }
@@ -287,12 +287,12 @@ object SecureSettingsHelper {
         // 2. 兜底：Shizuku UserService 绑定后执行（在能正常启动独立进程的 ROM 上可用）
         try {
             if (!ensureBound()) {
-                Log.e(TAG, "Shizuku service not bound, command='$command'")
+                AppLog.e(TAG, "Shizuku service not bound, command='$command'")
                 return@withContext null
             }
             commandService?.executeCommand(command)
         } catch (e: Exception) {
-            Log.e(TAG, "executeCommand failed", e)
+            AppLog.e(TAG, "executeCommand failed", e)
             null
         }
     }
@@ -318,9 +318,9 @@ object SecureSettingsHelper {
         val error = process.errorStream.bufferedReader().readText().trim()
         val exitCode = process.waitFor()
 
-        Log.d(TAG, "executeCommand via newProcess($command): $output")
+        AppLog.d(TAG, "executeCommand via newProcess($command): $output")
         if (error.isNotEmpty()) {
-            Log.e(TAG, "Command error: $error")
+            AppLog.e(TAG, "Command error: $error")
         }
         return if (exitCode == 0) output else "ERROR: $error"
     }
@@ -348,34 +348,34 @@ object SecureSettingsHelper {
             // 1. 优先直接写入（需要 WRITE_SECURE_SETTINGS；已授权则直接成功，无需 Shizuku）
             try {
                 val success = Settings.Secure.putString(context.contentResolver, key, value)
-                Log.d(TAG, "putSecureSetting($key) via API: $success")
+                AppLog.d(TAG, "putSecureSetting($key) via API: $success")
                 if (success) {
                     return@withContext true
                 }
             } catch (e: SecurityException) {
-                Log.w(TAG, "Direct write failed for $key, fallback to Shizuku")
+                AppLog.w(TAG, "Direct write failed for $key, fallback to Shizuku")
             }
 
             // 2. 兜底一：Shizuku（运行 + 已授权 + 服务绑定成功）
             if (ShizukuHelper.isShizukuRunning() && ensureBound()) {
                 // 使用 Shizuku 特权执行写入
                 val result = executeCommand("settings put secure $key $value")
-                Log.d(TAG, "putSecureSetting($key) via Shizuku: $result")
+                AppLog.d(TAG, "putSecureSetting($key) via Shizuku: $result")
                 if (result == null || !result.startsWith("ERROR")) return@withContext true
             } else {
-                Log.w(TAG, "Shizuku unavailable for $key, fallback to Root")
+                AppLog.w(TAG, "Shizuku unavailable for $key, fallback to Root")
             }
 
             // 3. 兜底二：Root（只读缓存，不主动探测 su；与 [setSysuiQsTiles] 同一策略）
             if (RootHelper.isRootAvailable(probe = false)) {
                 val rootResult = RootHelper.executeCommand("settings put secure $key $value")
-                Log.d(TAG, "putSecureSetting($key) via Root: $rootResult")
+                AppLog.d(TAG, "putSecureSetting($key) via Root: $rootResult")
                 return@withContext rootResult != null && !rootResult.startsWith("ERROR")
             }
 
             false
         } catch (e: Exception) {
-            Log.e(TAG, "putSecureSetting($key) failed", e)
+            AppLog.e(TAG, "putSecureSetting($key) failed", e)
             false
         }
     }
@@ -414,12 +414,12 @@ object SecureSettingsHelper {
     suspend fun openQsTileEditor(): Boolean = withContext(Dispatchers.IO) {
         // 前置检查：`cmd` 需要 shell 身份；Shizuku 不可用时直接放弃，不打扰用户
         if (!ShizukuHelper.isShizukuRunning() || !ShizukuHelper.checkPermission()) {
-            Log.w(TAG, "openQsTileEditor skipped: Shizuku unavailable")
+            AppLog.w(TAG, "openQsTileEditor skipped: Shizuku unavailable")
             return@withContext false
         }
         // 回退分支：展开快捷设置面板（控制中心）
         val result = executeCommand("cmd statusbar expand-settings")
-        Log.d(TAG, "openQsTileEditor expand-settings: $result")
+        AppLog.d(TAG, "openQsTileEditor expand-settings: $result")
         result != null && !result.startsWith("ERROR")
     }
 }

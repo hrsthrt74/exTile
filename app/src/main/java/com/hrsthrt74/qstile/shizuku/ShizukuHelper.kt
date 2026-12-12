@@ -2,7 +2,7 @@ package com.hrsthrt74.qstile.shizuku
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
@@ -59,7 +59,7 @@ object ShizukuHelper {
             if (Shizuku.isPreV11()) return false
             Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } catch (e: Exception) {
-            Log.e(TAG, "checkPermission failed", e)
+            AppLog.e(TAG, "checkPermission failed", e)
             false
         }
     }
@@ -76,7 +76,7 @@ object ShizukuHelper {
         try {
             Shizuku.requestPermission(requestCode)
         } catch (e: Exception) {
-            Log.e(TAG, "requestPermission failed", e)
+            AppLog.e(TAG, "requestPermission failed", e)
         }
     }
 
@@ -113,12 +113,12 @@ object ShizukuHelper {
             // 该路径不需要创建应用侧独立进程，正是这类设备所需的兼容方案；只有
             // newProcess 不可用时，才会继续回退到 UserService。
             val result = SecureSettingsHelper.executeCommand(command)
-            Log.d(TAG, "grantWriteSecureSettings result: $result")
+            AppLog.d(TAG, "grantWriteSecureSettings result: $result")
 
             // pm grant 成功时 shell 无输出（空串也算成功），失败时以 "ERROR" 开头
             result != null && !result.startsWith("ERROR")
         } catch (e: Exception) {
-            Log.e(TAG, "grantWriteSecureSettings failed", e)
+            AppLog.e(TAG, "grantWriteSecureSettings failed", e)
             false
         }
     }

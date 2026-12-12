@@ -5,7 +5,7 @@ import android.graphics.drawable.Icon
 import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.StatsRepository
@@ -122,7 +122,7 @@ class ExTileService : TileService() {
                 // 「重新运行引导」期间（标志被重置为 false）同样拦截，保持行为一致。
                 val oobeCompleted = ConfigRepository.getOobeCompletedFlow(this@ExTileService).first()
                 if (!oobeCompleted) {
-                    Log.d(TAG, "OOBE not completed, ignore tile click")
+                    AppLog.d(TAG, "OOBE not completed, ignore tile click")
                     return@launch
                 }
 
@@ -146,7 +146,7 @@ class ExTileService : TileService() {
                 }
                 updateTileState()
             } catch (e: Exception) {
-                Log.e(TAG, "onClick failed", e)
+                AppLog.e(TAG, "onClick failed", e)
             }
         }
     }
@@ -178,7 +178,7 @@ class ExTileService : TileService() {
                 // 代次会变，说明面板一直开着，直接放弃。
                 delay(AUTO_COLLAPSE_CONFIRM_DELAY_MS)
                 if (!isEpochStillValid(epoch)) {
-                    Log.d(TAG, "Auto-collapse canceled after confirm delay (panel still active)")
+                    AppLog.d(TAG, "Auto-collapse canceled after confirm delay (panel still active)")
                     return@launch
                 }
 
@@ -186,7 +186,7 @@ class ExTileService : TileService() {
                 // 避免「滚动刚停下来」这种边界情况被误判。
                 delay(AUTO_COLLAPSE_SETTLE_DELAY_MS)
                 if (!isEpochStillValid(epoch)) {
-                    Log.d(TAG, "Auto-collapse canceled after settle delay (panel still active)")
+                    AppLog.d(TAG, "Auto-collapse canceled after settle delay (panel still active)")
                     return@launch
                 }
 
@@ -202,7 +202,7 @@ class ExTileService : TileService() {
                 val creative = ConfigRepository.getCreativeConfig(context)
                 if (creative.enabled) {
                     if (creative.activeLayer == 1) return@launch
-                    Log.d(TAG, "Auto-returning to creative layer 1 after confirmed QS panel close")
+                    AppLog.d(TAG, "Auto-returning to creative layer 1 after confirmed QS panel close")
                     if (ConfigRepository.applyCreativeLayer(context, creative.layer(1))) {
                         ConfigRepository.saveCreativeActiveLayer(context, 1)
                     }
@@ -214,13 +214,13 @@ class ExTileService : TileService() {
                 // 仅在展开状态下触发收起；已是收起状态则跳过（幂等，避免重复写 sysui_qs_tiles）
                 if (!config.isExpanded) return@launch
 
-                Log.d(TAG, "Auto-collapsing after confirmed QS panel close")
+                AppLog.d(TAG, "Auto-collapsing after confirmed QS panel close")
                 // 自动收起是系统行为、不是用户操作，不计入「使用次数」
                 applyLayout(context, newIsExpanded = false, config = config, countAsUsage = false)
                 // 这里不再调用 updateTileState()：面板已经关闭，qsTile 通常也已失效，
                 // 再刷一次只会让 SystemUI 多重绘一遍；磁贴文案会在下次 onStartListening 时刷新。
             } catch (e: Exception) {
-                Log.e(TAG, "onStopListening auto-collapse failed", e)
+                AppLog.e(TAG, "onStopListening auto-collapse failed", e)
             }
         }
     }
@@ -273,7 +273,7 @@ class ExTileService : TileService() {
 
         if (success) {
             ConfigRepository.saveIsExpanded(context, newIsExpanded)
-            Log.d(TAG, "Layout applied: ${if (newIsExpanded) "expanded" else "collapsed"}")
+            AppLog.d(TAG, "Layout applied: ${if (newIsExpanded) "expanded" else "collapsed"}")
 
             // 记录统计：仅统计布局切换成功的情况（失败不算）
             if (countAsUsage) {
@@ -300,7 +300,7 @@ class ExTileService : TileService() {
                 )
             }
         } else {
-            Log.e(TAG, "Failed to set sysui_qs_tiles")
+            AppLog.e(TAG, "Failed to set sysui_qs_tiles")
         }
     }
 
@@ -348,7 +348,7 @@ class ExTileService : TileService() {
 
                 tile.updateTile()
             } catch (e: Exception) {
-                Log.e(TAG, "updateTileState failed", e)
+                AppLog.e(TAG, "updateTileState failed", e)
             }
         }
     }

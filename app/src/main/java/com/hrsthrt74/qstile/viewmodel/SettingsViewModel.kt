@@ -585,6 +585,20 @@ class SettingsViewModel : ViewModel() {
     }
 
     /**
+     * 保存「调试日志」开关（设置 → 数据 里的那一个）。
+     *
+     * 刻意**不**在本 VM 里缓存状态字段：同一个开关在「数据」分类卡与日志页各有一个入口，
+     * 用 DataStore 的 Flow 读取（见 `DataCategoryCard`）才能两处即时同步——
+     * 若像其它设置那样「首次组合读一次、切换时写 VM 字段」，从日志页切回来就会看到旧值。
+     * 写入仍统一走 VM，与项目里其它设置的调用方式保持一致。
+     */
+    fun saveDebugLogging(context: Context, enabled: Boolean) {
+        viewModelScope.launch {
+            ConfigRepository.saveDebugLogging(context, enabled)
+        }
+    }
+
+    /**
      * 切换平板固定磁贴预设。
      *
      * 与普通开关不同，这个动作会顺带迁移「已保存的磁贴列表」（把旧固定磁贴换成新的），

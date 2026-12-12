@@ -4,7 +4,7 @@ import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.drawable.Icon
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.shizuku.SecureSettingsHelper
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +53,7 @@ object TileAddHelper {
         val appContext = context.applicationContext
         // 个别定制系统可能拿不到 StatusBarManager，直接放弃（不影响其它功能）
         val statusBarManager = appContext.getSystemService(StatusBarManager::class.java) ?: run {
-            Log.w(TAG, "requestAdd skipped: StatusBarManager unavailable")
+            AppLog.w(TAG, "requestAdd skipped: StatusBarManager unavailable")
             return
         }
         val componentName = ComponentName(appContext, ExTileService::class.java)

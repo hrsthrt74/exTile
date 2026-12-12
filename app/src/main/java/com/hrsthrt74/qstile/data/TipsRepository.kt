@@ -1,7 +1,7 @@
 package com.hrsthrt74.qstile.data
 
 import android.content.Context
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import com.hrsthrt74.qstile.R
 
 /**
@@ -48,7 +48,7 @@ object TipsRepository {
         }
     } catch (e: Exception) {
         // 读不到文案属于「功能降级」而不是崩溃点：记一条日志，让卡片整体消失即可
-        Log.w(TAG, "读取内置 Tips 文案失败", e)
+        AppLog.w(TAG, "读取内置 Tips 文案失败", e)
         emptyList()
     }
 }

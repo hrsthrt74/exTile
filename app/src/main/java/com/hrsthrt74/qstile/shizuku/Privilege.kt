@@ -3,7 +3,7 @@ package com.hrsthrt74.qstile.shizuku
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
+import com.hrsthrt74.qstile.AppLog
 import com.hrsthrt74.qstile.root.RootHelper
 
 /**
@@ -77,14 +77,14 @@ object Privilege {
         val launchIntent: Intent = context.packageManager
             .getLaunchIntentForPackage(ShizukuHelper.SHIZUKU_PACKAGE)
             ?: run {
-                Log.w(TAG, "openShizuku failed: launch intent not found")
+                AppLog.w(TAG, "openShizuku failed: launch intent not found")
                 return false
             }
         return runCatching {
             // application 上下文启动 Activity 必须带 NEW_TASK，Activity 上下文带了也无害
             context.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
-            Log.e(TAG, "openShizuku failed", it)
+            AppLog.e(TAG, "openShizuku failed", it)
         }.isSuccess
     }
 }

@@ -471,4 +471,36 @@
     <string name="debug_title">Debug Tools</string>
     <string name="docs_title">Docs</string>
 
+    <!-- ===== 日志页 logs_ ===== -->
+    <string name="logs_title">Logs</string>
+    <string name="logs_section_record">Recording</string>
+    <string name="logs_debug_title">Debug logs</string>
+    <string name="logs_debug_summary">Also record detailed logs such as tile reads/writes and permission flows. Takes effect immediately</string>
+    <string name="logs_section_status">Status</string>
+    <string name="logs_counting">Counting log files…</string>
+    <string name="logs_count_failed">Failed to count logs</string>
+    <string name="logs_total_size">Storage used</string>
+    <string name="logs_total_size_summary">Total size of log files</string>
+    <string name="logs_file_count">Log files</string>
+    <string name="logs_file_count_summary">Crash reports are always recorded, regardless of switches</string>
+    <string name="logs_file_count_value">%1$d files</string>
+    <string name="logs_section_export">Export</string>
+    <string name="logs_share">Share logs</string>
+    <string name="logs_share_summary">Merge all logs and send them via the share sheet</string>
+    <string name="logs_save_local">Save to device</string>
+    <string name="logs_save_local_summary">Merge all logs and save as a log file</string>
+    <string name="logs_clear">Clear logs</string>
+    <string name="logs_exporting">Exporting…</string>
+    <string name="logs_clear_dialog_title">Clear logs</string>
+    <string name="logs_clear_dialog_summary">All logs and crash reports will be deleted, and this cannot be undone.</string>
+    <string name="logs_hint">Crash reports are always recorded (up to 10 kept). Runtime logs are kept for 3 days. While a switch is on, new logs are recorded immediately after clearing. Sensitive information is removed before anything is written.</string>
+    <string name="logs_toast_cleared">Logs cleared</string>
+    <string name="logs_toast_clear_failed">Failed to clear, please try again later</string>
+    <string name="logs_toast_saved">Saved</string>
+    <string name="logs_toast_save_failed">Failed to save</string>
+    <string name="logs_toast_export_failed">Failed to export, please try again later</string>
+
+    <string name="settings_section_logs">Logs</string>
+    <string name="settings_logs_manage_title">Log management</string>
+
 </resources>
