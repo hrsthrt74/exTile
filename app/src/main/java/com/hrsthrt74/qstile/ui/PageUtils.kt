@@ -82,8 +82,23 @@ suspend fun awaitStartupFrames(frames: Int = 3) {
  *
  * miuix 0.9.5-rc06 起 `rememberLayerBackdrop` 删除了 `onDraw: ContentDrawScope.() -> Unit`
  * 参数（库内部统一走「录制层 + backgroundColor + onDrawUnderlay」，并借此做自采样检测）。
- * 原来靠 `onDraw` 画底色 + `drawContent()` 的写法要改成 `backgroundColor = surfaceColor`：
- * 官方实现会在录制内容前用该颜色铺满，语义等价且保持单次录制。
+ *
+ * **迁移陷阱（务必用 onDrawUnderlay，不能用 backgroundColor）**：原来 `onDraw` 里
+ * `drawRect(surfaceColor); drawContent()` 的写法，底色**只进采样层、不上屏**——旧实现是
+ * 「`drawContent()` 画屏幕 + 单独录一份含底色的采样层」。rc06 的两个替代参数行为完全不同：
+ *
+ * - `backgroundColor = surfaceColor`：它被并进**屏幕上真正绘制的那一层**
+ *   （`recordBackdropLayer(defaultRecordBlock)` + `drawLayer(graphicsLayer)`，
+ *   `defaultRecordBlock` = `drawRect(backgroundColor) + drawContent()`）。
+ *   结果是 surface 底色被实打实地画到了屏幕上——页面级 backdrop 会把整页刷成一块纯色（Sheet 再采样它
+ *   自然就没模糊了），局部（如 Sheet 内容区的 backdrop 录制层）会多出一块不透明底色。
+ * - `onDrawUnderlay = { drawRect(surfaceColor) }`：它只在采样层的合成里出现
+ *   （`recordBackdropLayer(graphicsLayer, underlayCompositeRecordBlock)`，
+ *   而屏幕走的是只含内容的 `contentLayer`），与旧 `onDraw` 的语义一致。
+ *
+ * 所以这里必须用 `onDrawUnderlay`：底色只给玻璃采样用，屏幕上保持透明，
+ * Sheet 面板的玻璃材质才有东西可采。代价是内容要画两遍（一遍上屏、一遍进采样层），
+ * 与旧 `onDraw` 写法的开销相同。
  *
  * @param enabled 模糊总开关，关闭时返回 null，组件退回纯色
  */
@@ -91,7 +106,8 @@ suspend fun awaitStartupFrames(frames: Int = 3) {
 fun rememberBlurBackdrop(enabled: Boolean = true): LayerBackdrop? {
     if (!enabled || !isRuntimeShaderSupported()) return null
     val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop(backgroundColor = surfaceColor)
+    // 底色只画进采样层（underlay），不跟着内容一起上屏——见上面的迁移陷阱说明
+    return rememberLayerBackdrop(onDrawUnderlay = { drawRect(surfaceColor) })
 }
 
 /**
