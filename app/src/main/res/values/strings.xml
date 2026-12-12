@@ -19,6 +19,7 @@
     <string name="common_unknown">Unknown</string>
     <string name="common_no_data">No data</string>
     <string name="common_search">Search</string>
+    <string name="common_refresh">Refresh</string>
 
     <!-- ===== 应用/磁贴标识 ===== -->
     <string name="app_name">exTile</string>

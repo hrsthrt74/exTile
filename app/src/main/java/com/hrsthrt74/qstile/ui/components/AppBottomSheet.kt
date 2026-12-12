@@ -31,6 +31,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -404,6 +405,29 @@ private fun SheetCloseAction(state: SheetState) {
         onClick = { state.dismiss() },
         symbol = MiuixIcons.Symbol.Close1,
         contentDescription = stringResource(R.string.common_close),
+    )
+}
+
+/**
+ * 标题栏右槽位的「刷新」图标按钮（`MiuixIcons.Symbol.Refresh`）。
+ *
+ * 给「内容是从系统里读出来的、可能已经变了」的 Sheet 用（系统磁贴配置就这样：
+ * 打开后用户在控制中心改过磁贴，Sheet 里的旧快照就过期了）。
+ * 与 [SheetOkAction] 同一套实现（玻璃继承头部胶囊 / 经典普通图标按钮 / 都会补触觉反馈），
+ * 点击后**不关闭** Sheet，重新读取由调用点在 `onClick` 里做。
+ *
+ * @param onClick 点击回调；调用点负责重新拉取数据
+ * @param contentDescription 无障碍描述；默认「刷新」
+ */
+@Composable
+internal fun SheetRefreshAction(
+    onClick: () -> Unit,
+    contentDescription: String = stringResource(R.string.common_refresh),
+) {
+    SheetHeaderIconAction(
+        onClick = onClick,
+        symbol = MiuixIcons.Symbol.Refresh,
+        contentDescription = contentDescription,
     )
 }
 

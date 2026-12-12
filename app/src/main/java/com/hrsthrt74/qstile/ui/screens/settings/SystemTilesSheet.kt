@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppCard
+import com.hrsthrt74.qstile.ui.components.SheetRefreshAction
 import com.hrsthrt74.qstile.ui.components.SheetState
 import com.hrsthrt74.qstile.ui.hapticClick
 import com.hrsthrt74.qstile.ui.sheetBottomPadding
@@ -53,6 +55,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 复制按钮**不关闭** Sheet：这是查看页，复制完用户往往还想照着看一遍，
  * 与备份 Sheet「复制即关闭」的取舍不同。
  *
+ * ### 刷新（顶栏右槽位）
+ *
+ * 这串配置是「读系统快照」，用户在控制中心拖过磁贴之后，Sheet 里的内容就过期了；
+ * 而页面级的 `loadSystemTiles` 只在设置页首次进入时跑一次。所以：
+ * - **每次打开** Sheet 自动重读一遍（[LaunchedEffect] 跟着 `state.show` 走，见下）；
+ * - 顶栏右槽位再放一个手动 [SheetRefreshAction]，方便「改了 → 回头看」这种不关 Sheet 的场景。
+ *
  * @param state Sheet 显示状态（由页面 `rememberSheetState()` 创建）
  * @param viewModel 设置页 ViewModel（与页面共享同一实例；内容读取仍留在 content lambda 内，
  *        不提前到函数体顶层，避免改变失效范围）
@@ -66,9 +75,19 @@ fun SystemTilesSheet(
     // 文案在 Composable 上下文预解析，避免在 onClick lambda 里读资源（lint: 非配置感知）
     val copiedToast = stringResource(R.string.settings_copied_toast)
 
+    // 每次打开（以及从关闭动画里回来）都重读一次：设置页的 loadSystemTiles 只在进页面时跑，
+    // 用户此刻看到的很可能是几分钟前的快照。读的是 Settings.Secure，开销很小，不必做节流。
+    LaunchedEffect(state.show) {
+        if (state.show) viewModel.loadSystemTiles(context)
+    }
+
     AppBottomSheet(
         state = state,
         title = stringResource(R.string.settings_sheet_sysui_title),
+        // 顶栏右槽位：手动刷新（玻璃态是头部玻璃胶囊、经典态是普通图标按钮，都自带触觉）
+        endAction = {
+            SheetRefreshAction(onClick = { viewModel.loadSystemTiles(context) })
+        },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // 配置正文卡片：右侧不留多余留白，卡片自身已有 12dp 内边距
