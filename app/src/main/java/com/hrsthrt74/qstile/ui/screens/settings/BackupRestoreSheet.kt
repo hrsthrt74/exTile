@@ -44,6 +44,7 @@ import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.AppCard
 import com.hrsthrt74.qstile.ui.components.DialogState
 import com.hrsthrt74.qstile.ui.components.SheetState
+import com.hrsthrt74.qstile.ui.hapticClick
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.sheetBottomPadding
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
@@ -366,7 +367,7 @@ private fun BackupTabContent(
 
         // 「保存」按钮：写 app 内部存储的备份列表（恢复页签里的那份列表）
         Button(
-            onClick = {
+            onClick = hapticClick {
                 scope.launch {
                     val fileName = viewModel.saveBackup(context)
                     if (fileName != null) {
@@ -394,7 +395,7 @@ private fun BackupTabContent(
         ) {
             // 「复制」按钮：将 JSON 复制到剪贴板
             Button(
-                onClick = {
+                onClick = hapticClick {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("exTile backup", viewModel.backupText))
                     Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
@@ -407,7 +408,7 @@ private fun BackupTabContent(
 
             // 「另存为」按钮：拉起系统文件选择器，用户选择保存位置
             Button(
-                onClick = {
+                onClick = hapticClick {
                     // 生成默认文件名：exTile_backup_yyyyMMdd_HHmmss.json
                     val sdf = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault())
                     val defaultName = "exTile_backup_${sdf.format(java.util.Date())}"
@@ -503,7 +504,7 @@ private fun RestoreTabContent(
         ) {
             // 「从文件导入」：拉起系统文件选择器读取外部 JSON
             Button(
-                onClick = {
+                onClick = hapticClick {
                     state.dismiss()
                     onImportFile()
                 },
@@ -514,7 +515,7 @@ private fun RestoreTabContent(
 
             // 「从剪贴板导入」：弹出粘贴框（输入框在弹窗里，不再占地）
             Button(
-                onClick = { importJsonDialogState.show() },
+                onClick = hapticClick { importJsonDialogState.show() },
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(R.string.settings_restore_clipboard))
@@ -556,10 +557,10 @@ private fun BackupListItem(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable {
+                    .clickable(onClick = hapticClick {
                         viewModel.restoreTargetBackup = backup
                         restoreBackupDialogState.show()
-                    }
+                    })
             ) {
                 Text(
                     text = BackupRepository.formatDate(backup.createdAt),
@@ -589,7 +590,7 @@ private fun BackupListItem(
             }
 
             // 右侧：删除按钮（弹确认框，见 DeleteBackupDialog）
-            IconButton(onClick = {
+            IconButton(onClick = hapticClick {
                 viewModel.deleteTargetBackup = backup
                 deleteBackupDialogState.show()
             }) {

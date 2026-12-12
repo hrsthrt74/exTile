@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
+import com.hrsthrt74.qstile.ui.hapticClick
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -204,14 +205,15 @@ fun AppDialog(
             ) {
                 if (glassStyle) {
                     // 玻璃态：官方 GlassDialogButton（跟随玻璃 dialog 材质）
+                    // onClick 一率走 hapticClick：按钮自身不带触觉（见 HapticClick.kt）
                     GlassDialogButton(
-                        onClick = { state.dismiss() },
+                        onClick = hapticClick { state.dismiss() },
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(resolvedCancelText, style = MiuixTheme.textStyles.button)
                     }
                     GlassDialogButton(
-                        onClick = {
+                        onClick = hapticClick {
                             onConfirm()
                             state.dismiss()
                         },
@@ -226,10 +228,10 @@ fun AppDialog(
                         Text(confirmText, style = MiuixTheme.textStyles.button)
                     }
                 } else {
-                    // 经典态：原 TextButton / Button 组合
+                    // 经典态：原 TextButton / Button 组合（同样补触觉，与玻璃态一致）
                     TextButton(
                         text = resolvedCancelText,
-                        onClick = { state.dismiss() },
+                        onClick = hapticClick { state.dismiss() },
                         modifier = Modifier.weight(1f)
                     )
                     if (destructive) {
@@ -239,7 +241,7 @@ fun AppDialog(
                                 contentColor = MiuixTheme.colorScheme.onError,
                             ),
                             enabled = confirmEnabled,
-                            onClick = {
+                            onClick = hapticClick {
                                 onConfirm()
                                 state.dismiss()
                             },
@@ -252,7 +254,7 @@ fun AppDialog(
                             text = confirmText,
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             enabled = confirmEnabled,
-                            onClick = {
+                            onClick = hapticClick {
                                 onConfirm()
                                 state.dismiss()
                             },
