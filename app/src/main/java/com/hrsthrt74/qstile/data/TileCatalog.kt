@@ -143,7 +143,9 @@ object TileCatalog {
 
         // ===== 开发者 =====
         TileInfo("custom(com.android.settings/.development.qstile.DevelopmentTiles\$ShowTaps)", "显示点按操作反馈", "开发者"),
-        TileInfo("custom(com.android.settings/.development.qstile.DevelopmentTiles\$WirelessDebugging)", "无线调试", "开发者"),
+        // 无线调试：类名不带 `$`，无需 Kotlin 转义；实际写入系统的 spec 即
+        // custom(com.android.settings/.development.qstile.AdbWirelessDebuggingDevelopmentTile)
+        TileInfo("custom(com.android.settings/.development.qstile.AdbWirelessDebuggingDevelopmentTile)", "无线调试", "开发者"),
         TileInfo("custom(com.android.settings/.development.qstile.DevelopmentTiles\$ShowLayout)", "显示布局边界", "开发者"),
         TileInfo("custom(com.android.settings/.development.qstile.DevelopmentTiles\$AnimationSpeed)", "窗口动画缩放", "开发者"),
         TileInfo("custom(com.android.settings/.development.qstile.DevelopmentTiles\$GPUProfiling)", "HWUI 呈现模式分析", "开发者"),
