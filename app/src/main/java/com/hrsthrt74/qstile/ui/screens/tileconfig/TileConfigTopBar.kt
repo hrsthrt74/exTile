@@ -268,7 +268,13 @@ fun TileConfigTopBar(
         if (isGlassStyle) {
             // 玻璃形态：GlassIconButton 作 anchor，GlassActionMenu 在下方 TopLayer 中渲染
             GlassIconButton(
-                onClick = { showGlassMoreMenu = true },
+                onClick = {
+                    // 触觉反馈：玻璃按钮自身不带震动，这里手补一次。
+                    // 用 ContextClick 与经典风格对齐——经典路径的 WindowIconDropdownMenu
+                    // 在展开下拉菜单时播放的正是 ContextClick（菜单项点击则是 Confirm）。
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    showGlassMoreMenu = true
+                },
                 modifier = Modifier.glassPopupAnchor(
                     anchor = glassMoreAnchor,
                     cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,

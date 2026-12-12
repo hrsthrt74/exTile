@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -80,6 +82,19 @@ fun GlassTileOperationMenu(
     onDelete: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    // 触觉反馈：miuix 的 GlassPopupItem 只做「按下蒙版」，不播放任何震动，
+    // 所以玻璃风格的菜单一直「点下去没感觉」。这里统一补一次 Confirm
+    // （与 miuix 下拉菜单选中条目的类型一致），让点击每一项都有反馈。
+    val haptic = LocalHapticFeedback.current
+    // 包一层「先震动再执行」：enabled = false 的条目由 GlassPopupItem 内部拦掉、不会走到这里，
+    // 因此无需再判断可用性
+    val withHaptic: (() -> Unit) -> () -> Unit = { action ->
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            action()
+        }
+    }
+
     // 全屏宿主：dismiss 层与窗口坐标定位都要求铺满，不能受磁贴格子约束
     Box(modifier = Modifier.fillMaxSize()) {
         GlassTransformPopup(
@@ -125,12 +140,12 @@ fun GlassTileOperationMenu(
             GlassPopupItem(
                 text = moveTopLabel,
                 enabled = moveTopEnabled,
-                onClick = onMoveTop,
+                onClick = withHaptic(onMoveTop),
             )
             GlassPopupItem(
                 text = moveBottomLabel,
                 enabled = moveBottomEnabled,
-                onClick = onMoveBottom,
+                onClick = withHaptic(onMoveBottom),
             )
             // 变体切换项：只对 exTile 磁贴显示，且相对版本已安装
             // 读取系统配置失败时置灰但仍显示（enabled=false）
@@ -138,7 +153,7 @@ fun GlassTileOperationMenu(
                 GlassPopupItem(
                     text = switchLabel,
                     enabled = switchEnabled,
-                    onClick = onSwitchVariant,
+                    onClick = withHaptic(onSwitchVariant),
                 )
             }
             GlassPopupItem(
@@ -148,7 +163,7 @@ fun GlassTileOperationMenu(
                 selectedContentColor = MiuixTheme.colorScheme.error,
                 // 创造模式下 exTile 不允许删除（删了就再也切不回来），置灰但不隐藏
                 enabled = deleteEnabled,
-                onClick = onDelete,
+                onClick = withHaptic(onDelete),
             )
         }
     }

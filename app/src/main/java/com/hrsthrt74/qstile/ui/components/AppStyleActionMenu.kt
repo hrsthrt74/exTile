@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
@@ -76,6 +78,11 @@ fun GlassActionMenu(
     groups: List<List<ActionMenuItem>>,
     backdrop: Backdrop?,
 ) {
+    // 触觉反馈：miuix 的 GlassPopupItem 内部只用 MiuixIndication 做「按下蒙版」，
+    // 不播放任何震动；而经典路径的 WindowDropdownPopup 会在选中条目时播放 Confirm。
+    // 两条风格的手感因此不对称，这里在点击回调里手补一次，取与经典路径同一个类型。
+    val haptic = LocalHapticFeedback.current
+
     // 全屏宿主：dismiss 层与窗口坐标定位都要求铺满，不能受触发按钮尺寸约束
     Box(modifier = Modifier.fillMaxSize()) {
         GlassTransformPopup(
@@ -108,6 +115,9 @@ fun GlassActionMenu(
                             MiuixTheme.colorScheme.primary
                         },
                         onClick = {
+                            // 先震动，再执行动作：与经典路径 WindowDropdownPopup 的顺序一致
+                            // （performHapticFeedback → item.onClick() → dismiss）
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             // 先执行动作、再请求关闭：与 GlassIconDropdownMenu 的
                             // collapseOnSelection 顺序一致（item.onClick() 之后才 dismiss）。
                             // 动作可能是弹对话框 / 拉起系统面板，对话框是独立 Window，

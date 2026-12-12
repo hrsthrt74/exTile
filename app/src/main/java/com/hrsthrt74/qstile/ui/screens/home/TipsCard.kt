@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,11 +82,17 @@ internal fun TipsCard(tips: List<String>) {
     // 当前这条在 tips 里的真实下标
     val tipIndex = order[safePosition]
 
+    // 触觉反馈：整卡可点但 miuix 的 Card 按压反馈（Sink / 蒙版）只有视觉、不带震动。
+    // 用 TextHandleMove（「轻点一下」的细颗粒反馈）而不是 LongPress：这条只是换一条文案，
+    // 属于轻量、可反复的动作，LongPress 那种「确认/长按」量级的手感偏重。
+    val haptic = LocalHapticFeedback.current
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
         onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             if (safePosition >= order.lastIndex) {
                 // 一轮已经看完：换种子重新洗牌，从新一轮的第一条重新开始。
                 // avoidFirst 保证新一轮的第一条不是刚刚看过的那条，避免「点了没反应」的错觉
