@@ -516,9 +516,11 @@ private fun WhatsNewPromptHost(backdrop: LayerBackdrop?) {
     val sheetState = rememberSheetState()
 
     // initial = null 表示「尚未读到」；读到后包成 TourSeen 区分「没有记录」
-    val seenTour by ConfigRepository.getWhatsNewSeenTourFlow(context)
-        .map { TourSeen(it) }
-        .collectAsState(initial = null)
+    // 重组时复用同一条流，避免弹窗状态变化导致取消订阅并重新读取导览记录。
+    val seenTourFlow = remember(context) {
+        ConfigRepository.getWhatsNewSeenTourFlow(context).map { TourSeen(it) }
+    }
+    val seenTour by seenTourFlow.collectAsState(initial = null)
 
     // 本进程内只触发一次：Sheet 关闭后回写标识会让 flow 再派发，不能因此重弹
     var requested by remember { mutableStateOf(false) }

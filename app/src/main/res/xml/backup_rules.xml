@@ -6,8 +6,6 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- 使用旧版备份规则时也排除整个日志目录。 -->
+    <exclude domain="file" path="logs/" />
 </full-backup-content>

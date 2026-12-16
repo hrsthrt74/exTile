@@ -1,5 +1,7 @@
 package com.hrsthrt74.qstile.data
 
+import androidx.datastore.preferences.core.MutablePreferences
+
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -873,6 +875,15 @@ object ConfigRepository {
         }
     }
 
+    /**
+     * 恢复时在同一事务内写入两个层号。生效层必须存在，收起目标则允许 0（保持当前层）。
+     * 旧备份缺少目标时也传入 0，必须覆盖本机原有选择，避免意外开启自动切层。
+     */
+    internal fun writeCreativeLayerSelection(preferences: MutablePreferences, config: CreativeConfig) {
+        preferences[CREATIVE_MODE_ACTIVE_LAYER] = config.activeLayer.coerceIn(1, CREATIVE_LAYER_COUNT)
+        preferences[CREATIVE_CLOSE_LAYER] = config.closeLayer.takeIf { it in 1..CREATIVE_LAYER_COUNT } ?: 0
+    }
+
     /** 在一次事务内替换收起目标，返回被取消的层号，供编辑页按实际冲突提示。 */
     suspend fun setCreativeCloseLayer(context: Context, layer: Int, checked: Boolean): Int? {
         require(layer in 1..CREATIVE_LAYER_COUNT)
@@ -940,9 +951,7 @@ object ConfigRepository {
     suspend fun saveCreativeConfig(context: Context, config: CreativeConfig) {
         context.dataStore.edit { preferences ->
             preferences[CREATIVE_MODE_ENABLED] = config.enabled
-            preferences[CREATIVE_MODE_ACTIVE_LAYER] = config.activeLayer
-            preferences[CREATIVE_CLOSE_LAYER] = config.closeLayer
-                .coerceIn(1, CREATIVE_LAYER_COUNT)
+            writeCreativeLayerSelection(preferences, config)
             for (layer in 1..CREATIVE_LAYER_COUNT) {
                 val value = config.layer(layer)
                 preferences[tilesKeyOf(layer)] = value.tiles.joinToString(",")
