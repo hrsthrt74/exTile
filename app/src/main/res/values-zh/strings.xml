@@ -349,7 +349,9 @@
 
     <!-- 创造模式：编辑页的层 Tab 与「当切换到此层时……」卡片 -->
     <string name="config_creative_tab_layer">层 %1$d</string>
-    <string name="config_creative_layer_options_title">当切换到此层时……</string>
+    <string name="config_creative_layer_options_title">此层设置</string>
+    <string name="config_creative_close_layer">收起控制中心后切换到此层</string>
+    <string name="config_creative_close_replaced">已自动关闭第 %1$d 层的「收起控制中心后切换到此层」</string>
     <string name="config_creative_show_label_title">显示磁贴名</string>
     <string name="config_creative_show_label_summary">切换到本层时显示磁贴名字（关闭则进入无字模式）</string>
     <string name="config_creative_device_center_title">显示融合设备中心</string>

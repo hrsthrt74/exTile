@@ -76,6 +76,7 @@ object ConfigRepository {
 
     /** 当前生效层 key（1 基，非法值读取时收敛到 1..CREATIVE_LAYER_COUNT） */
     private val CREATIVE_MODE_ACTIVE_LAYER = intPreferencesKey("creative_mode_active_layer")
+    private val CREATIVE_CLOSE_LAYER = intPreferencesKey("creative_close_layer")
 
     /** 层 1 / 层 2 的完整磁贴列表（逗号拼接，含固定磁贴与 edit） */
     private val CREATIVE_LAYER1_TILES = stringPreferencesKey("creative_layer1_tiles")
@@ -791,6 +792,7 @@ object ConfigRepository {
     fun getCreativeConfigFlow(context: Context): Flow<CreativeConfig> {
         return context.dataStore.data.map { preferences ->
             CreativeConfig(
+                closeLayer = preferences[CREATIVE_CLOSE_LAYER]?.takeIf { it in 1..CREATIVE_LAYER_COUNT } ?: 0,
                 enabled = preferences[CREATIVE_MODE_ENABLED] ?: false,
                 // 旧版本/脏数据可能留下越界层号，统一收敛
                 activeLayer = (preferences[CREATIVE_MODE_ACTIVE_LAYER] ?: 1)
@@ -871,6 +873,23 @@ object ConfigRepository {
         }
     }
 
+    /** 在一次事务内替换收起目标，返回被取消的层号，供编辑页按实际冲突提示。 */
+    suspend fun setCreativeCloseLayer(context: Context, layer: Int, checked: Boolean): Int? {
+        require(layer in 1..CREATIVE_LAYER_COUNT)
+        var replaced: Int? = null
+        context.dataStore.edit { preferences ->
+            val previous = preferences[CREATIVE_CLOSE_LAYER]
+            if (checked) {
+                replaced = previous?.takeIf { it in 1..CREATIVE_LAYER_COUNT && it != layer }
+                preferences[CREATIVE_CLOSE_LAYER] = layer
+            } else if (previous == layer) {
+                // 忽略旧层迟到的关闭事件，避免清掉刚在另一层选中的目标。
+                preferences[CREATIVE_CLOSE_LAYER] = 0
+            }
+        }
+        return replaced
+    }
+
     /** 保存当前生效层（越界自动收敛，避免写入脏数据） */
     suspend fun saveCreativeActiveLayer(context: Context, layer: Int) {
         val safe = layer.coerceIn(1, CREATIVE_LAYER_COUNT)
@@ -922,6 +941,7 @@ object ConfigRepository {
         context.dataStore.edit { preferences ->
             preferences[CREATIVE_MODE_ENABLED] = config.enabled
             preferences[CREATIVE_MODE_ACTIVE_LAYER] = config.activeLayer
+            preferences[CREATIVE_CLOSE_LAYER] = config.closeLayer
                 .coerceIn(1, CREATIVE_LAYER_COUNT)
             for (layer in 1..CREATIVE_LAYER_COUNT) {
                 val value = config.layer(layer)

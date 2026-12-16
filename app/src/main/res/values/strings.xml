@@ -348,7 +348,9 @@
 
     <!-- Creative mode: layer tabs on the config page + "when switching to this layer" card -->
     <string name="config_creative_tab_layer">Layer %1$d</string>
-    <string name="config_creative_layer_options_title">When switching to this layer…</string>
+    <string name="config_creative_layer_options_title">Layer settings</string>
+    <string name="config_creative_close_layer">Switch to this layer when the control center closes</string>
+    <string name="config_creative_close_replaced">Automatically turned off switching to layer %1$d when the control center closes</string>
     <string name="config_creative_show_label_title">Show tile labels</string>
     <string name="config_creative_show_label_summary">Show tile labels on this layer (turn off for wordless mode)</string>
     <string name="config_creative_device_center_title">Show Xiaomi Smart Hub</string>

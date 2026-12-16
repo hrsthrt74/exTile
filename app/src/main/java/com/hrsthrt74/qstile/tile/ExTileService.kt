@@ -194,22 +194,20 @@ class ExTileService : TileService() {
                 // 而 ContentResolver / DataStore 都是应用级对象，拿 applicationContext 最稳。
                 val context = applicationContext
 
-                val autoCollapse = ConfigRepository.getAutoCollapseOnClose(context)
-                if (!autoCollapse) return@launch
-
-                // 创造模式：没有「收起布局」，「自动收起」等价于回到层 1（与普通模式共用同一个开关）。
-                // 已经在层 1 时直接跳过：避免无谓写 sysui_qs_tiles 让 SystemUI 重建整个磁贴列表。
+                // 确认面板关闭后再读取目标层，创造模式与普通模式的自动收起设置互相独立。
                 val creative = ConfigRepository.getCreativeConfig(context)
                 if (creative.enabled) {
-                    if (creative.activeLayer == 1) return@launch
-                    AppLog.d(TAG, "Auto-returning to creative layer 1 after confirmed QS panel close")
-                    if (ConfigRepository.applyCreativeLayer(context, creative.layer(1))) {
-                        ConfigRepository.saveCreativeActiveLayer(context, 1)
+                    val target = creative.closeLayer
+                    // 未选目标或已在目标层时跳过，避免 SystemUI 无谓重建磁贴列表。
+                    if (target == 0 || creative.activeLayer == target) return@launch
+                    if (ConfigRepository.applyCreativeLayer(context, creative.layer(target))) {
+                        ConfigRepository.saveCreativeActiveLayer(context, target)
                     }
                     // 面板已关闭，不调 updateTileState()（理由同下面的普通分支）
                     return@launch
                 }
 
+                if (!ConfigRepository.getAutoCollapseOnClose(context)) return@launch
                 val config = ConfigRepository.getConfig(context)
                 // 仅在展开状态下触发收起；已是收起状态则跳过（幂等，避免重复写 sysui_qs_tiles）
                 if (!config.isExpanded) return@launch

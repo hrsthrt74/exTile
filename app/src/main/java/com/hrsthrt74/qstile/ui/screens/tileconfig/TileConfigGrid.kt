@@ -246,6 +246,7 @@ fun TileConfigGridPane(
             tileMenuAnchors = tileMenuAnchors,
             onPermissionRequired = onPermissionRequired,
             // 正在退场的那一层（层号 != 当前编辑层）走镜像；当前层拿实时数据
+            layerNumber = layer,
             mirror = if (layer == viewModel.editingLayer) null else viewModel.creativeConfig.layer(layer),
         )
     }
@@ -269,6 +270,7 @@ private fun CreativeGridLayer(
     scrollBehavior: ScrollBehavior,
     tileMenuAnchors: MutableMap<String, GlassPopupAnchor>,
     onPermissionRequired: (suspend () -> Boolean) -> Unit,
+    layerNumber: Int = viewModel.editingLayer,
     mirror: CreativeLayer? = null,
 ) {
     // 镜像层：只读渲染，所有交互与副作用关闭
@@ -968,6 +970,14 @@ private fun CreativeGridLayer(
                     CreativeLayerOptionsCard(
                         // 镜像层画的是旧层，开关状态也必须取旧层的快照，
                         // 否则淡出过程中会看到开关先跳到新层的状态
+                        switchOnClose = viewModel.creativeConfig.closeLayer == layerNumber,
+                        onSwitchOnCloseChange = { checked ->
+                            if (!isMirror) viewModel.saveCreativeCloseLayer(context, checked) { previous ->
+                                // 仅在另一个层的开关确实被自动关闭时提示。
+                                val message = context.getString(R.string.config_creative_close_replaced, previous)
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         layer = mirror ?: viewModel.editingLayerConfig,
                         isXiaomi = viewModel.profile.isXiaomi,
                         onShowLabelsChange = {

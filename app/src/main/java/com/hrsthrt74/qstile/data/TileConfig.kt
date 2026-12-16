@@ -41,6 +41,8 @@ data class CreativeConfig(
     val enabled: Boolean = false,
     val activeLayer: Int = 1,
     val layers: List<CreativeLayer> = List(CREATIVE_LAYER_COUNT) { CreativeLayer() },
+    /** 收起控制中心后的唯一目标层，0 表示保持当前层。单个层号保证两层不会同时选中。 */
+    val closeLayer: Int = 0,
 ) {
     /**
      * 取指定层（1 基）的配置，越界时收敛到合法范围，避免脏数据导致崩溃。

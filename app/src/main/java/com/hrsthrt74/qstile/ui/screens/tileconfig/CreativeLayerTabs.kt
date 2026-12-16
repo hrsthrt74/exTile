@@ -110,11 +110,7 @@ fun CreativeLayerTabBar(
 /**
  * 每层配置页底部的「当切换到此层时……」区块。
  *
- * 版式：标题（[SmallTitle]，用默认内边距）在卡片**外侧**，卡片里只有两个开关。
- * 标题放在卡片内会把圆角背景的上方留白顶开，与设置页其它分节的观感不一致。
- *
- * 两个开关都**只在点 QS 磁贴真正切到本层时**生效（编辑页里切换它们不写系统），
- * 与标题文案的语义一致；具体写入逻辑见 `ExTileService.applyCreativeLayer`。
+ * 显示选项在实际切层时生效。收起选项由两层共享一个目标层号，编辑时不直接切层。
  *
  * @param layer 当前编辑层的配置（提供两个开关的勾选状态）
  * @param isXiaomi 是否小米机型：「显示磁贴名」写的是 HyperOS 专属的 wordless_mode，非小米不显示该项
@@ -126,11 +122,13 @@ fun CreativeLayerOptionsCard(
     layer: CreativeLayer,
     isXiaomi: Boolean,
     onShowLabelsChange: (Boolean) -> Unit,
+    switchOnClose: Boolean,
+    onSwitchOnCloseChange: (Boolean) -> Unit,
     onShowDeviceCenterChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 标题在卡片外，作为这一段的分节标题（与调试页 / 设置页的分节写法一致）；
-    // 卡片因此只承载两个开关，圆角背景不会被标题撑出多余的上方留白
+    // 圆角背景不会被标题撑出多余的上方留白
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -161,6 +159,12 @@ fun CreativeLayerOptionsCard(
                     summary = stringResource(R.string.config_creative_device_center_summary),
                     checked = layer.showDeviceCenter,
                     onCheckedChange = onShowDeviceCenterChange,
+                )
+
+                SwitchPreference(
+                    title = stringResource(R.string.config_creative_close_layer),
+                    checked = switchOnClose,
+                    onCheckedChange = onSwitchOnCloseChange,
                 )
             }
         }

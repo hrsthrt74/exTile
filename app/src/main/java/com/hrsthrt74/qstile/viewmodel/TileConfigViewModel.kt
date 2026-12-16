@@ -713,6 +713,14 @@ class TileConfigViewModel : ViewModel() {
         }
     }
 
+    /** 固定点击时的层号，保存期间切换标签页也不会改变目标。勾选状态由配置流统一回填。 */
+    fun saveCreativeCloseLayer(context: Context, checked: Boolean, onReplaced: (Int) -> Unit) {
+        val layer = editingLayer
+        viewModelScope.launch {
+            ConfigRepository.setCreativeCloseLayer(context, layer, checked)?.let(onReplaced)
+        }
+    }
+
     /** 保存当前编辑层的「显示融合设备中心」开关（下次切到本层时生效） */
     fun saveCreativeShowDeviceCenter(context: Context, show: Boolean) {
         updateEditingLayerInMemory { it.copy(showDeviceCenter = show) }
