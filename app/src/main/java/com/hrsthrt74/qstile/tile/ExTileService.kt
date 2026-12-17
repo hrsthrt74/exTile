@@ -35,29 +35,23 @@ class ExTileService : TileService() {
          * 因此这里不能收到回调就立刻写 `sysui_qs_tiles`，必须先等一段时间，
          * 看这期间面板是否又恢复监听（说明面板一直开着），再决定要不要折叠。
          *
-         * 时长取 1.2 秒的依据：排查用户日志时，误触发后 1.58 秒用户又点了磁贴，
-         * 只要确认窗口覆盖住这段「用户还在面板里操作」的间隔，
-         * 后续那次 onStartListening / onClick 就能把误判作废。
+         * 缩短等待，降低面板关闭后进程在写入布局前被系统回收的风险。
          */
-        private const val AUTO_COLLAPSE_CONFIRM_DELAY_MS = 1200L
+        private const val AUTO_COLLAPSE_CONFIRM_DELAY_MS = 400L
 
         /**
-         * 二次确认延迟（毫秒）。首次等待结束后再静默观察 0.8 秒（合计 2 秒），
+         * 二次确认延迟（毫秒）。首次等待结束后再静默观察 200 毫秒（合计 600 毫秒），
          * 期间只要出现「重新监听 / 用户点击磁贴」就放弃本次自动收起。
-         *
-         * 窗口偏长是有意为之：
-         * - 确认期间用户看不到任何东西（写入发生在面板关闭之后），等待没有感知成本；
-         * - 窗口越长，越容易被用户后续的真实交互打断，误判率越低；
-         * - 代价仅是「面板关闭后 2 秒内重新打开」不会折叠，这本身也是合理行为。
          */
-        private const val AUTO_COLLAPSE_SETTLE_DELAY_MS = 800L
+        private const val AUTO_COLLAPSE_SETTLE_DELAY_MS = 200L
 
         /**
          * 点击冷却（毫秒）：点击磁贴会写 `sysui_qs_tiles`，SystemUI 随即重建整个磁贴列表，
          * 重建过程本身也可能对我们的磁贴触发一次 `onStopListening`。
          * 这段时间内不执行自动收起，避免「刚点开就被自己写回的收起布局覆盖」这种自触发。
          */
-        private const val AUTO_COLLAPSE_CLICK_COOLDOWN_MS = 1200L
+        // 首次确认就会检查冷却时间，保持两者相等，避免点击后立即关闭面板时任务提前退出。
+        private const val AUTO_COLLAPSE_CLICK_COOLDOWN_MS = AUTO_COLLAPSE_CONFIRM_DELAY_MS
 
         /**
          * 监听代次。`onStartListening` / `onStopListening` / `onClick` 都会让它自增，
@@ -109,7 +103,7 @@ class ExTileService : TileService() {
         super.onClick()
 
         // 记录点击时刻并推进代次：点击说明用户此刻正在面板里操作，
-        // 排队中的自动收起应立即作废，随后 1.2 秒内也不再触发。
+        // 取消排队中的自动收起，并从本次点击开始计算冷却时间。
         lastClickAt = SystemClock.elapsedRealtime()
         listeningEpoch.incrementAndGet()
         cancelPendingCollapse()
