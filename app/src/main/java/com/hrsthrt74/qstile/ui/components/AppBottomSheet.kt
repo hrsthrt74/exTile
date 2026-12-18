@@ -76,13 +76,8 @@ internal fun sheetSideInset(): Dp =
 /**
  * Sheet 内容底部在「各 Sheet 自己给的避让」之上再补的一点留白。
  *
- * 各 Sheet 自己给的是 `sheetBottomPadding()` = 导航条 + 8dp，而左右留白现在是 16dp（玻璃）——
- * 底部比左右还紧，会明显「贴底」。这里在**容器**底部统一再补 8dp，使实际底部留白 ≈
- * 导航条 + 16dp，与左右基本齐平，也与官方 demo 的
- * `.navigationBarsPadding().padding(bottom = 16.dp)` 一致。
- *
- * 只作用于**非**铺满型 Sheet：添加磁贴那类铺满型列表底部本来就有 64dp 的手势区留白，
- * 再补只会白缩短一截视口。
+ * 普通面板配合 `sheetBottomPadding()`，让底部留白与玻璃样式的左右留白对齐。
+ * 整页滚动的面板只在内容末尾避让导航栏，避免在滚动区域外留下固定空白。
  */
 internal val SheetContentBottomInset = 8.dp
 
@@ -186,6 +181,7 @@ fun rememberSheetState(initialShow: Boolean = false): SheetState =
  *   `LazyColumn(contentPadding = innerPadding)`（或 `verticalScroll(...).padding(innerPadding)`）。
  *   这样滚动视口从面板顶端开始，条目能滑到头部（标题栏 / [headerBottomContent]）下方并被模糊带盖住；
  *   若由容器让位（默认），视口就已经在头部下方，条目永远滑不进头部区域。
+ *   滚动区域同时延伸到面板底边，导航栏避让由内容在末尾处理。
  *   注意：非滚动内容不要开——它会把内容顶到头部下面去。`fullBleedContent = true` 隐含开启。
  * @param content Sheet 内容。拿到的是「Sheet 头部占用的顶部高度」：
  *   普通 Sheet（未开 [contentExtendsUnderHeader]）恒为 0（已由容器消费）；
@@ -268,8 +264,7 @@ fun AppBottomSheet(
     // - 玻璃：**显式**传 [GlassSheetSideInset]（16dp）。库默认是 12dp，直接用默认值会太贴边；
     //   这个值只影响头部/正文的横向缩进，不改面板几何（宽度、圆角、拖动条位置都不变）。
     // - 经典：用库默认的 `BottomSheetDefaults.insideMargin`（24dp）。
-    // 高度分量恒为 0：底部留白统一由内容容器的 [SheetContentBottomInset] 给，
-    // 两种风格才不会各自算一套。
+    // 高度分量恒为 0，两种风格共用下方的底部留白逻辑。
     val sheetInsideMargin = if (fullBleedContent) {
         DpSize(0.dp, 0.dp)
     } else if (glassStyle) {
@@ -307,8 +302,8 @@ fun AppBottomSheet(
     // - 开了 contentExtendsUnderHeader 则原样交给内容（滚动容器自己消费），
     //   这样列表视口铺满到面板顶端、条目能滑到头部下方（「延伸到顶部」）。
     val contentOwnsHeaderPadding = fullBleedContent || contentExtendsUnderHeader
-    // 底部额外留白：铺满型不补（它的列表底部自带 64dp 手势区留白），其余统一补 8dp
-    val contentBottomInset = if (fullBleedContent) 0.dp else SheetContentBottomInset
+    // 整页滚动时由内容自己处理上下留白，让滚动区域一直延伸到面板底边。
+    val contentBottomInset = if (contentOwnsHeaderPadding) 0.dp else SheetContentBottomInset
     val sheetContent: @Composable (PaddingValues) -> Unit = { innerPadding ->
         CompositionLocalProvider(LocalTileCellInOverlay provides true) {
             // 高度上限要按「让位方式」换算，否则两种模式会差一整个头部：
