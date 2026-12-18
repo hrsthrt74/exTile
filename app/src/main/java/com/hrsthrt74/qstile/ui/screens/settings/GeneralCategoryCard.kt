@@ -33,7 +33,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Rename
 import top.yukonga.miuix.kmp.icon.symbol.Unpin
-import top.yukonga.miuix.kmp.icon.symbol.MiHome
 import top.yukonga.miuix.kmp.icon.symbol.OpenWithOtherApp
 import top.yukonga.miuix.kmp.icon.symbol.PptNotes
 import top.yukonga.miuix.kmp.icon.symbol.Repair1
@@ -151,17 +150,19 @@ fun GeneralCategoryCard(
                         },
                         startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.PptNotes) }
                     )
-                }
 
-                SwitchPreference(
-                    title = stringResource(R.string.settings_device_center_title),
-                    summary = stringResource(R.string.settings_device_center_summary),
-                    checked = viewModel.smartDeviceControlSync,
-                    onCheckedChange = { enabled ->
-                        viewModel.saveSmartDeviceControlSync(context, enabled)
-                    },
-                    startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.MiHome) }
-                )
+                    // 融合设备中心依赖小米系统的 smart_device_control 设置，
+                    // 与无字模式共用设备判断，避免在其他设备上显示无效的同步开关。
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_device_center_title),
+                        summary = stringResource(R.string.settings_device_center_summary),
+                        checked = viewModel.smartDeviceControlSync,
+                        onCheckedChange = { enabled ->
+                            viewModel.saveSmartDeviceControlSync(context, enabled)
+                        },
+                        startAction = { PreferenceLeadingIcon(R.drawable.ic_xiaomi_smart_hub) }
+                    )
+                }
 
                 SwitchPreference(
                     title = stringResource(R.string.settings_auto_collapse_title),
