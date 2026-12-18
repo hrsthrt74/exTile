@@ -12,6 +12,50 @@ When releasing, add a new section at the TOP of this file:
 - `###` headings inside a section are sub-headings and do not split sections.
 -->
 
+## 1.1.0 (2026-12-18)
+
+This is a major update. The entire app now uses the OS4 glass style, with improvements to many everyday interactions. The redesigned usage stats show a clearer total and a heatmap. The new Creative mode lets you fully customize two tile layouts and switch between them.
+
+### ✨ New features
+
+- **Creative mode** (experimental)
+  - Turn it on in Settings → Advanced
+  - Choose and arrange the tiles on each of two layers, then tap the exTile tile to switch between them
+  - Choose whether to show tile names and Xiaomi Smart Hub on each layer
+  - Pick a layer to switch to automatically when you close the control center
+  - Creative mode saves its layouts separately and supports backup and restore. You can switch back to your original expanded and collapsed layouts at any time
+- **OS4 glass style** brings a new look to the top bar, navigation bar, dialogs, menus, and more. You can switch back to the classic style in Settings
+- **Redesigned usage stats** combine your previous expand and collapse counts into a single lifetime total and show a heatmap for the last 10 days
+- **Keep adding** lets you add several tiles in a row without reopening the tile picker
+- **Batch delete tiles** lets you tap the badge on each tile you want to remove
+- You can now choose “Add exTile tile” from the tile editor
+- Tap the new “Did you know?” card on the home screen to browse tips
+- A new “What's new in exTile” tour highlights the main changes after you update
+- Local log management lets you keep crash reports, enable debug logging, and export logs
+- On Xiaomi tablets, you can choose “WLAN + Bluetooth” or “WLAN + Mobile data” as your fixed tiles
+- Added VoWiFi 1 and VoWiFi 2 tiles for Xiaomi devices running international firmware
+
+### 🛠 Improvements
+
+- Redesigned the home screen, tile editor, settings, and onboarding screens
+- Combined system and third-party tiles in one picker with separate tabs and search
+- Refined tile menus, press effects, haptic feedback, and screen transitions
+- Redesigned the permissions card and made it easier to grant missing permissions
+- Combined backup and restore in one place and simplified managing and restoring backups
+- You can now refresh the system tile configuration manually and copy it with one tap
+- Release notes are now bundled with the app and available offline
+- Improved when and how quickly the tile layout collapses automatically
+- Updated the app icon to support Android adaptive icons
+- Made feedback easier to find and added Alipay as a donation option
+
+### 🐛 Bug fixes
+
+- Fixed an issue where swiping within the control center could accidentally collapse the tile layout
+- Fixed an issue that prevented the Wireless debugging tile from being added
+- Fixed incorrect positioning of the tile action menu
+- Fixed the splash screen icon being cropped on some devices
+- Fixed the Xiaomi Smart Hub sync option appearing on non-Xiaomi devices
+
 ## 1.0.2 (2026-10-10)
 
 This release adds Root mode, polishes the onboarding flow and release note display, and fixes an onboarding hang.
