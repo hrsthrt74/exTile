@@ -1,0 +1,5 @@
+<resources>
+    <!-- 调试版交换前景和背景颜色，便于在桌面区分两个版本。 -->
+    <color name="launcher_base">#000000</color>
+    <color name="launcher_ink">#FFFFFF</color>
+</resources>

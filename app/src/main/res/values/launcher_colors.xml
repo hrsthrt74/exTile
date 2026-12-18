@@ -1,0 +1,5 @@
+<resources>
+    <!-- 正式版沿用白色背景和深色图案，渐变透明度由矢量图层控制。 -->
+    <color name="launcher_base">#FFFFFF</color>
+    <color name="launcher_ink">#000000</color>
+</resources>
