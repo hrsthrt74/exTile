@@ -89,15 +89,12 @@ class PermissionState(
     /**
      * 「Root 授权」按钮入口：探测 Root 可用后，以 su 执行 pm grant。
      *
-     * 探测（`su -c id`）只在用户点击本按钮时触发——装有 Magisk / KernelSU 的设备
-     * 此时会弹管理器授权框，属用户预期内的操作；无 Root 设备无弹框，直接 Toast 提示。
-     * 探测结果有会话级缓存：探测成功但 pm grant 失败时，再次点击不会重复弹框，
-     * 直接重试授权。
+     * 用户可能刚在管理器中修改授权，主动点击时重新验证身份，覆盖上次探测结果。
      */
     fun rootGrant() {
         scope.launch {
             // 先探测：无 su / 用户在管理器拒绝授权 / 超时均视为不可用
-            if (!RootHelper.isRootAvailable()) {
+            if (!RootHelper.isRootAvailable(forceRefresh = true)) {
                 Toast.makeText(
                     context,
                     context.getString(R.string.perm_root_unavailable_toast),
@@ -158,8 +155,7 @@ class PermissionState(
  * 2. 应用回到前台（ON_RESUME）时自动刷新，若用户刚从 Shizuku 返回且已运行
  *    但未授权（SHIZUKU_NOT_GRANTED），则自动衔接请求授权。
  *
- * Root 授权**不**做任何自动探测：探测 su 与执行 pm grant 均由权限卡片的
- * 「Root 授权」按钮在用户点击后触发（见 [PermissionState.rootGrant]）。
+ * 生命周期刷新只查询权限状态，手动授权由 [PermissionState.rootGrant] 处理。
  *
  * @param onRequestShizukuPermission Shizuku 权限请求入口（由 MainActivity 下传，接收结果回调）
  */
