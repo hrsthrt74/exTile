@@ -162,16 +162,11 @@ object SecureSettingsHelper {
                 AppLog.w(TAG, "Shizuku is not running")
             }
 
-            // 3. 兜底：Shizuku 不可用（或读取失败）时尝试 Root 读取。
-            //    probe=false：只查 RootHelper 的会话级缓存，不主动执行 su 探测——
-            //    避免「导入系统配置」这类场景意外触发管理器授权弹框；
-            //    Root 可用性已由权限状态控制器（PermissionState）在前台预先探测并缓存。
-            if (RootHelper.isRootAvailable(probe = false)) {
-                val rootResult = RootHelper.executeCommand("settings get secure $SYSUI_QS_TILES")
-                AppLog.d(TAG, "getSysuiQsTiles via Root command: $rootResult")
-                if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
-                    return@withContext rootResult
-                }
+            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
+            val rootResult = RootHelper.executeCommand("settings get secure $SYSUI_QS_TILES")
+            AppLog.d(TAG, "getSysuiQsTiles via Root command: $rootResult")
+            if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
+                return@withContext rootResult
             }
 
             null
@@ -186,7 +181,7 @@ object SecureSettingsHelper {
      * `smart_device_control` 的当前值，给两层的「当切换到此层时…」开关做种子化）。
      *
      * 与 [getSysuiQsTiles] 同构：直接 API → Shizuku 命令 → Root 命令。
-     * Root 分支同样用 `probe = false`，不主动触发 su 探测（避免在设置页开关上意外弹授权框）。
+     * 首次使用 Root 时可能触发管理器授权。
      *
      * @param key Secure Settings 项名
      * @return 值字符串；不存在或读取失败返回 null（调用方按默认值处理）
@@ -213,13 +208,11 @@ object SecureSettingsHelper {
                 }
             }
 
-            // 3. Root 兜底
-            if (RootHelper.isRootAvailable(probe = false)) {
-                val rootResult = RootHelper.executeCommand("settings get secure $key")
-                AppLog.d(TAG, "getSecureSetting($key) via Root command: $rootResult")
-                if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
-                    return@withContext rootResult
-                }
+            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
+            val rootResult = RootHelper.executeCommand("settings get secure $key")
+            AppLog.d(TAG, "getSecureSetting($key) via Root command: $rootResult")
+            if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
+                return@withContext rootResult
             }
 
             null
@@ -253,20 +246,15 @@ object SecureSettingsHelper {
                 // 使用 Shizuku 特权执行写入
                 val result = executeCommand("settings put secure $SYSUI_QS_TILES $value")
                 AppLog.d(TAG, "setSysuiQsTiles via Shizuku: $result")
-                if (result == null || !result.startsWith("ERROR")) return@withContext true
+                if (result != null && !result.startsWith("ERROR")) return@withContext true
             } else {
                 AppLog.w(TAG, "Shizuku unavailable, fallback to Root")
             }
 
-            // 3. 兜底二：Root（只读缓存，不主动探测 su）
-            //    与读取路径对称：只有 Shizuku 兜底的话，「有 Root 没 Shizuku」的设备
-            //    读得到却写不进去，而权限弹窗又因为 root 可用而不会出现，用户只会看到
-            //    一句「写入失败，请检查权限」。
-            if (RootHelper.isRootAvailable(probe = false)) {
-                val rootResult = RootHelper.executeCommand("settings put secure $SYSUI_QS_TILES $value")
-                AppLog.d(TAG, "setSysuiQsTiles via Root: $rootResult")
-                return@withContext rootResult != null && !rootResult.startsWith("ERROR")
-            }
+            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
+            val rootResult = RootHelper.executeCommand("settings put secure $SYSUI_QS_TILES $value")
+            AppLog.d(TAG, "setSysuiQsTiles via Root: $rootResult")
+            return@withContext rootResult != null && !rootResult.startsWith("ERROR")
 
             false
         } catch (e: Exception) {
@@ -361,17 +349,15 @@ object SecureSettingsHelper {
                 // 使用 Shizuku 特权执行写入
                 val result = executeCommand("settings put secure $key $value")
                 AppLog.d(TAG, "putSecureSetting($key) via Shizuku: $result")
-                if (result == null || !result.startsWith("ERROR")) return@withContext true
+                if (result != null && !result.startsWith("ERROR")) return@withContext true
             } else {
                 AppLog.w(TAG, "Shizuku unavailable for $key, fallback to Root")
             }
 
-            // 3. 兜底二：Root（只读缓存，不主动探测 su；与 [setSysuiQsTiles] 同一策略）
-            if (RootHelper.isRootAvailable(probe = false)) {
-                val rootResult = RootHelper.executeCommand("settings put secure $key $value")
-                AppLog.d(TAG, "putSecureSetting($key) via Root: $rootResult")
-                return@withContext rootResult != null && !rootResult.startsWith("ERROR")
-            }
+            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
+            val rootResult = RootHelper.executeCommand("settings put secure $key $value")
+            AppLog.d(TAG, "putSecureSetting($key) via Root: $rootResult")
+            return@withContext rootResult != null && !rootResult.startsWith("ERROR")
 
             false
         } catch (e: Exception) {

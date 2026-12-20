@@ -18,7 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
+import com.hrsthrt74.qstile.root.RootHelper
 import com.hrsthrt74.qstile.shizuku.Privilege
+import com.hrsthrt74.qstile.shizuku.ShizukuHelper
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -98,6 +100,11 @@ class PermissionRequiredState {
         val action = retryAction ?: return false
         isRetrying = true
         val success = try {
+            // 用户可能已在管理器中补授 Root。等待探测更新缓存后再执行原操作，
+            // 若 Shizuku 已可用则优先使用它，避免额外触发 Root 授权。
+            if (!ShizukuHelper.isShizukuRunning() || !ShizukuHelper.checkPermission()) {
+                RootHelper.isRootAvailable(forceRefresh = true)
+            }
             action()
         } catch (e: Exception) {
             // 业务内部异常同样按失败处理：弹窗保持打开，用户还能再试
