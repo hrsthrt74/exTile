@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,7 +59,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * ### 刷新（顶栏右槽位）
  *
  * 这串配置是「读系统快照」，用户在控制中心拖过磁贴之后，Sheet 里的内容就过期了；
- * 而页面级的 `loadSystemTiles` 只在设置页首次进入时跑一次。所以：
+ * 首页预加载时不读系统配置，避免触发授权请求。
  * - **每次打开** Sheet 自动重读一遍（[LaunchedEffect] 跟着 `state.show` 走，见下）；
  * - 顶栏右槽位再放一个手动 [SheetRefreshAction]，方便「改了 → 回头看」这种不关 Sheet 的场景。
  *
@@ -75,10 +76,10 @@ fun SystemTilesSheet(
     // 文案在 Composable 上下文预解析，避免在 onClick lambda 里读资源（lint: 非配置感知）
     val copiedToast = stringResource(R.string.settings_copied_toast)
 
-    // 每次打开（以及从关闭动画里回来）都重读一次：设置页的 loadSystemTiles 只在进页面时跑，
-    // 用户此刻看到的很可能是几分钟前的快照。读的是 Settings.Secure，开销很小，不必做节流。
-    LaunchedEffect(state.show) {
-        if (state.show) viewModel.loadSystemTiles(context)
+    // 只在面板可见时读取，关闭或再次刷新会取消上次还在等待授权的读取。
+    val refresh = remember(state.show) { mutableIntStateOf(0) }
+    LaunchedEffect(state.show, refresh.intValue) {
+        if (state.show) viewModel.loadSystemTiles(context, retry = refresh.intValue > 0)
     }
 
     AppBottomSheet(
@@ -86,7 +87,7 @@ fun SystemTilesSheet(
         title = stringResource(R.string.settings_sheet_sysui_title),
         // 顶栏右槽位：手动刷新（玻璃态是头部玻璃胶囊、经典态是普通图标按钮，都自带触觉）
         endAction = {
-            SheetRefreshAction(onClick = { viewModel.loadSystemTiles(context) })
+            SheetRefreshAction(onClick = { refresh.intValue++ })
         },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

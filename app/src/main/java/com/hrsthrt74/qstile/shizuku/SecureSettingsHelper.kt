@@ -10,7 +10,10 @@ import com.hrsthrt74.qstile.AppLog
 import com.hrsthrt74.qstile.BuildConfig
 import com.hrsthrt74.qstile.ICommandService
 import com.hrsthrt74.qstile.root.RootHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
@@ -117,148 +120,66 @@ object SecureSettingsHelper {
         isBound && commandService != null
     }
 
-    /**
-     * 获取 sysui_qs_tiles 的值。
-     * 优先使用直接 API 读取（应用持有 WRITE_SECURE_SETTINGS 时可用，Shizuku 完全可选），
-     * 失败或无值时兜底到 Shizuku UserService，Shizuku 不可用时再兜底到 Root (su)。
-     * @return 磁贴字符串，读取失败则返回 null
-     */
-    suspend fun getSysuiQsTiles(context: Context): String? = withContext(Dispatchers.IO) {
+    // 读写都先走 newProcess，只有该入口不可用时才绑定 UserService。
+    private val commands = SecureSettingCommands(
+        shizuku = { command ->
+            if (ShizukuHelper.isShizukuRunning() && ShizukuHelper.checkPermission()) {
+                executeCommand(command)
+            } else null
+        },
+        root = RootHelper::executeCommand,
+    )
+
+    /** 默认静默读取，只有用户主动操作才允许首次探测 Root。 */
+    suspend fun getSysuiQsTiles(context: Context, allowRootProbe: Boolean = false): String? =
+        getSecureSetting(context, SYSUI_QS_TILES, allowRootProbe)
+
+    /** Android 14 起部分设置会限制直接读取，按系统 API、Shizuku、Root 的顺序尝试。 */
+    suspend fun getSecureSetting(
+        context: Context,
+        key: String,
+        allowRootProbe: Boolean = false,
+    ): String? = withContext(Dispatchers.IO) {
         try {
-            // 1. 优先直接读取（不需要 Shizuku）
             try {
-                val directResult = Settings.Secure.getString(context.contentResolver, SYSUI_QS_TILES)
-                if (directResult != null) {
-                    AppLog.d(TAG, "getSysuiQsTiles via API: $directResult")
-                    return@withContext directResult
+                Settings.Secure.getString(context.contentResolver, key)?.let {
+                    AppLog.d(TAG, "getSecureSetting($key) via API: $it")
+                    return@withContext it
                 }
             } catch (e: SecurityException) {
-                AppLog.w(TAG,
-                    "Direct read failed: " +
-                            "writeSecure=${ShizukuHelper.hasWriteSecureSettingsPermission(context)} " +
-                            "shizukuPerm=${runCatching { Shizuku.checkSelfPermission() }.getOrNull()} " +
-                            "uid=${runCatching { Shizuku.getUid() }.getOrNull()}",
-                    e
-                )
+                AppLog.w(TAG, "Direct read failed for $key, " +
+                    "writeSecure=${ShizukuHelper.hasWriteSecureSettingsPermission(context)}", e)
             }
-
-            // 2. 兜底：通过 Shizuku 执行 settings 命令读取。
-            //
-            // Android 14 起，系统会根据 targetSdkVersion 限制直接读取部分
-            // Secure Settings。sysui_qs_tiles 对 targetSdkVersion > 33 的应用
-            // 会直接抛出 SecurityException。
-            //
-            // 这里必须直接调用 executeCommand()，不能预先调用 ensureBound()：
-            // executeCommand() 会优先使用 Shizuku.newProcess，不依赖容易在部分
-            // 设备上启动失败的 UserService 独立进程。
-            if (ShizukuHelper.isShizukuRunning()) {
-                // 使用 Shizuku 特权执行读取，规避 targetSdkVersion=34+ 的系统限制。
-                val result = executeCommand("settings get secure $SYSUI_QS_TILES")
-                AppLog.d(TAG, "getSysuiQsTiles via Shizuku command: $result")
-                if (result != null && !result.startsWith("ERROR") && result != "null") {
-                    return@withContext result
-                }
-            } else {
-                AppLog.w(TAG, "Shizuku is not running")
-            }
-
-            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
-            val rootResult = RootHelper.executeCommand("settings get secure $SYSUI_QS_TILES")
-            AppLog.d(TAG, "getSysuiQsTiles via Root command: $rootResult")
-            if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
-                return@withContext rootResult
-            }
-
-            null
-        } catch (e: Exception) {
-            AppLog.e(TAG, "getSysuiQsTiles failed", e)
-            null
-        }
-    }
-
-    /**
-     * 读取任意 Secure Settings 项（目前仅用于创造模式开启时反推 `wordless_mode` /
-     * `smart_device_control` 的当前值，给两层的「当切换到此层时…」开关做种子化）。
-     *
-     * 与 [getSysuiQsTiles] 同构：直接 API → Shizuku 命令 → Root 命令。
-     * 首次使用 Root 时可能触发管理器授权。
-     *
-     * @param key Secure Settings 项名
-     * @return 值字符串；不存在或读取失败返回 null（调用方按默认值处理）
-     */
-    suspend fun getSecureSetting(context: Context, key: String): String? = withContext(Dispatchers.IO) {
-        try {
-            // 1. 直接读取（大部分 secure 项对普通应用可读，无需任何权限）
-            try {
-                val direct = Settings.Secure.getString(context.contentResolver, key)
-                if (direct != null) {
-                    AppLog.d(TAG, "getSecureSetting($key) via API: $direct")
-                    return@withContext direct
-                }
-            } catch (e: SecurityException) {
-                AppLog.w(TAG, "Direct read failed for $key, fallback to Shizuku", e)
-            }
-
-            // 2. Shizuku 命令兜底（Android 14+ 对部分 secure 项限制了直接读取）
-            if (ShizukuHelper.isShizukuRunning()) {
-                val result = executeCommand("settings get secure $key")
-                AppLog.d(TAG, "getSecureSetting($key) via Shizuku command: $result")
-                if (result != null && !result.startsWith("ERROR") && result != "null") {
-                    return@withContext result
-                }
-            }
-
-            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
-            val rootResult = RootHelper.executeCommand("settings get secure $key")
-            AppLog.d(TAG, "getSecureSetting($key) via Root command: $rootResult")
-            if (rootResult != null && !rootResult.startsWith("ERROR") && rootResult != "null") {
-                return@withContext rootResult
-            }
-
-            null
+            commands.read(key, allowRootProbe)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLog.e(TAG, "getSecureSetting($key) failed", e)
             null
         }
     }
 
-    /**
-     * 写入 sysui_qs_tiles。
-     * 优先使用直接 API（应用持有 WRITE_SECURE_SETTINGS 时可用，Shizuku 完全可选），
-     * 权限不足抛 SecurityException 时兜底到 Shizuku UserService。
-     * @return 是否写入成功
-     */
-    suspend fun setSysuiQsTiles(context: Context, value: String): Boolean = withContext(Dispatchers.IO) {
+    /** 系统写入成功后直接结束，避免重复执行或无谓申请 Root。 */
+    suspend fun putSecureSetting(
+        context: Context,
+        key: String,
+        value: String,
+        allowRootProbe: Boolean = false,
+    ): Boolean = withContext(Dispatchers.IO) {
         try {
-            // 1. 优先直接写入（需要 WRITE_SECURE_SETTINGS；已授权则直接成功，无需 Shizuku）
             try {
-                val success = Settings.Secure.putString(context.contentResolver, SYSUI_QS_TILES, value)
-                AppLog.d(TAG, "setSysuiQsTiles via API: $success")
-                if (success) {
+                if (Settings.Secure.putString(context.contentResolver, key, value)) {
+                    AppLog.d(TAG, "putSecureSetting($key) via API: success")
                     return@withContext true
                 }
             } catch (e: SecurityException) {
-                AppLog.w(TAG, "Direct write failed, fallback to Shizuku")
+                AppLog.w(TAG, "Direct write failed for $key, fallback to Shizuku")
             }
-
-            // 2. 兜底一：Shizuku（运行 + 已授权 + 服务绑定成功）
-            if (ShizukuHelper.isShizukuRunning() && ensureBound()) {
-                // 使用 Shizuku 特权执行写入
-                val result = executeCommand("settings put secure $SYSUI_QS_TILES $value")
-                AppLog.d(TAG, "setSysuiQsTiles via Shizuku: $result")
-                if (result != null && !result.startsWith("ERROR")) return@withContext true
-            } else {
-                AppLog.w(TAG, "Shizuku unavailable, fallback to Root")
-            }
-
-            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
-            val rootResult = RootHelper.executeCommand("settings put secure $SYSUI_QS_TILES $value")
-            AppLog.d(TAG, "setSysuiQsTiles via Root: $rootResult")
-            return@withContext rootResult != null && !rootResult.startsWith("ERROR")
-
-            false
+            commands.write(key, value, allowRootProbe)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            AppLog.e(TAG, "setSysuiQsTiles failed", e)
+            AppLog.e(TAG, "putSecureSetting($key) failed", e)
             false
         }
     }
@@ -271,6 +192,7 @@ object SecureSettingsHelper {
         runCatching {
             executeViaNewProcess(command)
         }.getOrNull()?.let { return@withContext it }
+        currentCoroutineContext().ensureActive()
 
         // 2. 兜底：Shizuku UserService 绑定后执行（在能正常启动独立进程的 ROM 上可用）
         try {
@@ -279,6 +201,8 @@ object SecureSettingsHelper {
                 return@withContext null
             }
             commandService?.executeCommand(command)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLog.e(TAG, "executeCommand failed", e)
             null
@@ -313,58 +237,18 @@ object SecureSettingsHelper {
         return if (exitCode == 0) output else "ERROR: $error"
     }
 
-    suspend fun getCurrentTiles(context: Context): List<String> {
-        val tilesString = getSysuiQsTiles(context) ?: return emptyList()
+    /** 自动预览只查已有授权，主动导入时才允许探测。 */
+    suspend fun getCurrentTiles(context: Context, allowRootProbe: Boolean = false): List<String> {
+        val tilesString = getSysuiQsTiles(context, allowRootProbe) ?: return emptyList()
         return tilesString.split(",").filter { it.isNotBlank() }
     }
 
-    suspend fun setCurrentTiles(context: Context, tiles: List<String>): Boolean {
-        val tilesString = tiles.joinToString(",")
-        return setSysuiQsTiles(context, tilesString)
-    }
-
-    /**
-     * 写入任意 Secure Settings 项（如小米 HyperOS 的 wordless_mode 无字模式）。
-     * 优先使用直接 API（应用持有 WRITE_SECURE_SETTINGS 时可用，Shizuku 完全可选），
-     * 权限不足抛 SecurityException 时兜底到 Shizuku UserService。
-     * @param key Secure Settings 项名
-     * @param value 写入的值（字符串形式）
-     * @return 是否写入成功
-     */
-    suspend fun putSecureSetting(context: Context, key: String, value: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            // 1. 优先直接写入（需要 WRITE_SECURE_SETTINGS；已授权则直接成功，无需 Shizuku）
-            try {
-                val success = Settings.Secure.putString(context.contentResolver, key, value)
-                AppLog.d(TAG, "putSecureSetting($key) via API: $success")
-                if (success) {
-                    return@withContext true
-                }
-            } catch (e: SecurityException) {
-                AppLog.w(TAG, "Direct write failed for $key, fallback to Shizuku")
-            }
-
-            // 2. 兜底一：Shizuku（运行 + 已授权 + 服务绑定成功）
-            if (ShizukuHelper.isShizukuRunning() && ensureBound()) {
-                // 使用 Shizuku 特权执行写入
-                val result = executeCommand("settings put secure $key $value")
-                AppLog.d(TAG, "putSecureSetting($key) via Shizuku: $result")
-                if (result != null && !result.startsWith("ERROR")) return@withContext true
-            } else {
-                AppLog.w(TAG, "Shizuku unavailable for $key, fallback to Root")
-            }
-
-            // 直接访问和 Shizuku 均失败后，由 RootHelper 按需探测并执行一次命令。
-            val rootResult = RootHelper.executeCommand("settings put secure $key $value")
-            AppLog.d(TAG, "putSecureSetting($key) via Root: $rootResult")
-            return@withContext rootResult != null && !rootResult.startsWith("ERROR")
-
-            false
-        } catch (e: Exception) {
-            AppLog.e(TAG, "putSecureSetting($key) failed", e)
-            false
-        }
-    }
+    /** 磁贴列表整体作为一个值写入，两种特权通道共用参数转义。 */
+    suspend fun setCurrentTiles(
+        context: Context,
+        tiles: List<String>,
+        allowRootProbe: Boolean = false,
+    ): Boolean = putSecureSetting(context, SYSUI_QS_TILES, tiles.joinToString(","), allowRootProbe)
 
     /**
      * 引导用户去系统的「磁贴编辑页」排布磁贴。

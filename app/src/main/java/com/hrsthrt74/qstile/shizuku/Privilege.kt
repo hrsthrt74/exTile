@@ -12,7 +12,7 @@ import com.hrsthrt74.qstile.root.RootHelper
  * 本应用写系统设置有三条互不替代的通道：
  * 1. 应用自己持有 `WRITE_SECURE_SETTINGS`（用户用 adb 或权限卡授权过）——最稳，Shizuku 可有可无；
  * 2. Shizuku 已运行且已授权本应用——用它执行 `settings put` 等 shell 命令；
- * 3. Root (su)——兜底通道，可用性只在用户主动点「Root 授权」时探测并缓存。
+ * 3. Root (su)——由用户主动授权或主动读写时按需探测，状态判断只读缓存。
  *
  * 各业务失败时只有一条判断要问：**「现在到底还有没有通道可用」**——
  * - 没有任何通道 → 说明是权限问题，弹「需要权限」弹窗引导用户去授权并重试；
@@ -30,7 +30,7 @@ object Privilege {
      * 当前是否**至少有一条**可用的特权通道。
      *
      * 三个判断都是轻量的：前两个是本地权限位与 Shizuku binder ping，
-     * 第三个只读 [RootHelper] 的会话级缓存（`probe = false` 语义），
+     * 第三个只读 [RootHelper] 的会话级缓存，
      * **不会**执行 su、不会弹 Magisk 等管理器的授权框——失败提示这种时机不适合打扰用户。
      *
      * **WRITE_SECURE_SETTINGS 只在 Android 13 上算独立通道**：
@@ -45,7 +45,7 @@ object Privilege {
     fun hasAnyChannel(context: Context): Boolean {
         // 1. Shizuku：必须「运行中 + 已授权」才算可用（只运行但没授权执行不了命令）
         if (ShizukuHelper.isShizukuRunning() && ShizukuHelper.checkPermission()) return true
-        // 2. Root：只读缓存，未探测过视为不可用（探测只在权限卡「Root 授权」点击时发生）
+        // 2. Root：只读缓存，未探测过视为不可用。
         if (RootHelper.cachedRootAvailability() == true) return true
         // 3. 应用自身权限：仅在系统不做 targetSdk 限制的 Android 13 上等价于可用通道。
         //    Android 14+ 上它读不到 sysui_qs_tiles，不能当成「还有别的办法」，

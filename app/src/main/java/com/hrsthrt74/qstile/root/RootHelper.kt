@@ -4,9 +4,7 @@ import android.content.Context
 import com.hrsthrt74.qstile.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import java.util.concurrent.TimeUnit
 
 /**
@@ -28,55 +26,35 @@ object RootHelper {
     /** 单条命令的执行超时（秒）。管理器授权弹框会阻塞进程退出，需要留足用户响应时间 */
     private const val COMMAND_TIMEOUT_SECONDS = 30L
 
-    /** Root 可用性检测结果（会话级缓存）：null = 尚未检测过 */
-    @Volatile
-    private var cachedResult: Boolean? = null
-
-    /** 只串行化探测，普通磁贴读写无需等待其他业务命令执行完毕。 */
-    private val probeMutex = Mutex()
+    private val session = RootSession(::executeSafely)
 
     /** 仅供界面同步查询，null 表示本进程尚未探测，读取缓存不会触发授权。 */
-    fun cachedRootAvailability(): Boolean? = cachedResult
+    fun cachedRootAvailability(): Boolean? = session.cached
 
-    /**
-     * 首次使用时验证 su 的实际身份。常规调用复用成功和失败结果，
-     * 用户主动授权或重试时通过 forceRefresh 重新确认管理器中的授权变化。
-     */
-    suspend fun isRootAvailable(forceRefresh: Boolean = false): Boolean = probeMutex.withLock {
-        // 等待中的调用必须在拿到锁后读取缓存，避免并发首次访问反复请求授权。
-        if (!forceRefresh) cachedResult?.let { return@withLock it }
+    /** 权限卡点击时立即重新探测。 */
+    suspend fun refreshAvailability(): Boolean = session.refresh()
 
-        // 直接执行底层命令，避免递归进入需要检查权限的业务入口。
-        val available = executeSafely("id -u") == "0"
-        cachedResult = available
-        AppLog.d(TAG, "isRootAvailable probe result: $available")
-        available
-    }
+    /** 普通重试仅清除上次拒绝的记录。 */
+    suspend fun invalidateDenial() = session.invalidateDenial()
 
     /**
      * 业务命令只执行一次。非零退出码也可能来自 settings 或 pm 本身，
-     * 因此失败时单独验证身份，保留原始错误供调用方判断。
+     * 因此仅主动请求失败时单独验证身份，保留原始错误供调用方判断。
      */
-    suspend fun executeCommand(command: String): String? {
-        if (!isRootAvailable()) return null
-        val result = executeSafely(command)
-        if (result == null || result.startsWith("ERROR")) {
-            isRootAvailable(forceRefresh = true)
-        }
-        return result
-    }
+    suspend fun executeCommand(command: String, allowProbe: Boolean): String? =
+        session.execute(command, allowProbe)
 
     /** su 缺失或进程启动失败时记录原因，协程取消仍由调用方处理。 */
-    private suspend fun executeSafely(command: String): String? = withContext(Dispatchers.IO) {
+    private suspend fun executeSafely(command: String): String? =
         try {
-            executeCommandInternal(command)
+            // 关闭弹窗时中断 waitFor，交由 finally 回收 su 进程。
+            runInterruptible(Dispatchers.IO) { executeCommandInternal(command) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             AppLog.e(TAG, "executeCommand failed: $command", error)
             null
         }
-    }
 
     /**
      * 以 Root 执行 `pm grant`，为本应用授予 WRITE_SECURE_SETTINGS。
@@ -87,7 +65,7 @@ object RootHelper {
      */
     suspend fun grantWriteSecureSettings(context: Context): Boolean {
         val command = "pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
-        val result = executeCommand(command)
+        val result = executeCommand(command, allowProbe = true)
         AppLog.d(TAG, "grantWriteSecureSettings result: $result")
         // pm grant 成功时 shell 无输出（空串也算成功），失败时以 "ERROR" 开头
         return result != null && !result.startsWith("ERROR")

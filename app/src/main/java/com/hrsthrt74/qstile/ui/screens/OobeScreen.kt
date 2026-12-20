@@ -325,9 +325,12 @@ fun OobeScreen(
                 } else {
                     permissionRequiredState.show {
                         isImporting = true
-                        val retried = ConfigRepository.importSystemTiles(context)
-                        isImporting = false
-                        handleImportResult(retried)
+                        try {
+                            handleImportResult(ConfigRepository.importSystemTiles(context))
+                        } finally {
+                            // 等待授权时关闭弹窗也要恢复导入按钮。
+                            isImporting = false
+                        }
                     }
                 }
             }

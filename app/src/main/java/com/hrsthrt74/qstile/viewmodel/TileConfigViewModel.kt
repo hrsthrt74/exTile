@@ -458,7 +458,8 @@ class TileConfigViewModel : ViewModel() {
         // 先清空上一次的结果：重新检测期间菜单项保持禁用，文案回落到「当前版本的相对版本」
         variantSwitchTarget = null
         variantSwitchEnabled = false
-        val rawTiles = SecureSettingsHelper.getSysuiQsTiles(context)
+        // 只有用户打开 exTile 菜单且另一变体已安装时才会走这里。
+        val rawTiles = SecureSettingsHelper.getSysuiQsTiles(context, allowRootProbe = true)
         if (rawTiles == null) {
             variantSwitchTarget = CustomTileUtils.oppositePackage
             variantSwitchEnabled = false
@@ -483,7 +484,7 @@ class TileConfigViewModel : ViewModel() {
      * @return 操作结果（成功 / 写入失败 / 读不到系统配置）
      */
     suspend fun switchExTileVariant(context: Context): VariantSwitchResult {
-        val currentTiles = SecureSettingsHelper.getCurrentTiles(context)
+        val currentTiles = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true)
         if (currentTiles.isEmpty()) return VariantSwitchResult.NO_TILE
 
         val targetSpec = CustomTileUtils.exTileSpec(targetPackageFor(currentTiles))
@@ -504,7 +505,7 @@ class TileConfigViewModel : ViewModel() {
             val editIndex = newTiles.indexOf("edit")
             if (editIndex >= 0) newTiles.add(editIndex, targetSpec) else newTiles.add(targetSpec)
         }
-        return if (SecureSettingsHelper.setCurrentTiles(context, newTiles)) {
+        return if (SecureSettingsHelper.setCurrentTiles(context, newTiles, allowRootProbe = true)) {
             VariantSwitchResult.SUCCESS
         } else {
             VariantSwitchResult.FAILED
@@ -529,7 +530,7 @@ class TileConfigViewModel : ViewModel() {
      * @return 读取成功且列表非空返回 true，否则返回 false（如 Shizuku 不可用）
      */
     suspend fun importFromSystem(context: Context): Boolean {
-        val tiles = SecureSettingsHelper.getCurrentTiles(context)
+        val tiles = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true)
         if (tiles.isEmpty()) return false
 
         if (creativeConfig.enabled) {

@@ -719,7 +719,7 @@ object ConfigRepository {
     /**
      * 从系统导入磁贴配置（OOBE 首次配置专用）。
      * 复用 [SecureSettingsHelper.getCurrentTiles] 读取系统 sysui_qs_tiles 完整列表
-     * （读取 secure settings 无需任何权限）。
+     * （部分系统需要借助 Shizuku 或 Root）。
      *
      * 规则：
      * 1. 完整列表原样保存为展开配置 expandedTiles —— 小米固定磁贴（手机 wifi/cell，平板 wifi/bt）默认
@@ -733,8 +733,8 @@ object ConfigRepository {
      * @return [SystemImportResult]：Success(保留数/收纳数 + 两组磁贴列表) / NoExtile / ReadFailed
      */
     suspend fun importSystemTiles(context: Context): SystemImportResult {
-        // 读取系统完整列表（读 secure settings 无需任何权限）
-        val tiles = SecureSettingsHelper.getCurrentTiles(context)
+        // 用户主动导入，允许在直接读取和 Shizuku 失败后探测 Root。
+        val tiles = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true)
         if (tiles.isEmpty()) return SystemImportResult.ReadFailed
         // 校验是否含 exTile 锚点，否则无法确定展开/收起的边界。
         // 用规范化比较兼容相对/完整类名两种 spec 写法，以及 debug 变体的 .debug 包名后缀。
@@ -992,12 +992,16 @@ object ConfigRepository {
      * @param layer 目标层配置
      * @return 是否成功写入系统布局；层数据为空时直接返回 false（避免把面板写成只剩 exTile）
      */
-    suspend fun applyCreativeLayer(context: Context, layer: CreativeLayer): Boolean {
+    suspend fun applyCreativeLayer(
+        context: Context,
+        layer: CreativeLayer,
+        allowRootProbe: Boolean,
+    ): Boolean {
         // 空层不写系统：既保护「恢复了个残缺备份」的情况，也避免误清空用户面板
         if (layer.tiles.isEmpty()) return false
         // 兜底：层里必须始终存在 exTile，否则切过去就再也切不回来了
         val tiles = ensureExTile(layer.tiles)
-        if (!SecureSettingsHelper.setCurrentTiles(context, tiles)) return false
+        if (!SecureSettingsHelper.setCurrentTiles(context, tiles, allowRootProbe)) return false
 
         // 「显示磁贴名」= 无字模式的反向：显示名字 → wordless_mode=0，隐藏 → 1。
         // wordless_mode 是 HyperOS 专属 Secure Setting，非小米机型不写无关的 key。
@@ -1007,7 +1011,8 @@ object ConfigRepository {
             SecureSettingsHelper.putSecureSetting(
                 context,
                 "wordless_mode",
-                if (layer.showTileLabels) "0" else "1"
+                if (layer.showTileLabels) "0" else "1",
+                allowRootProbe,
             )
         }
 
@@ -1015,7 +1020,8 @@ object ConfigRepository {
         SecureSettingsHelper.putSecureSetting(
             context,
             "smart_device_control",
-            if (layer.showDeviceCenter) "1" else "0"
+            if (layer.showDeviceCenter) "1" else "0",
+            allowRootProbe,
         )
         return true
     }
@@ -1030,7 +1036,7 @@ object ConfigRepository {
     suspend fun applyNormalLayout(context: Context): Boolean {
         val config = getConfig(context)
         val tiles = if (config.isExpanded) config.expandedTiles else config.collapsedTiles
-        return SecureSettingsHelper.setCurrentTiles(context, tiles)
+        return SecureSettingsHelper.setCurrentTiles(context, tiles, allowRootProbe = true)
     }
 
     /** 开启创造模式的结果，供设置页给出精确提示 */
@@ -1062,8 +1068,8 @@ object ConfigRepository {
      * @return [CreativeModeResult]
      */
     suspend fun enterCreativeMode(context: Context): CreativeModeResult {
-        // 读当前系统布局（读 secure settings 不需要权限）
-        val current = SecureSettingsHelper.getCurrentTiles(context)
+        // 用户点击开关后才按需请求读取权限。
+        val current = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true)
         if (current.isEmpty()) return CreativeModeResult.ReadFailed
         val seededTiles = ensureExTile(current)
 
@@ -1089,7 +1095,7 @@ object ConfigRepository {
 
         // 应用目标层（首次开启时就是系统原列表，写进去等于无变化）
         val targetTiles = ensureExTile(getCreativeConfig(context).layer(targetLayer).tiles)
-        if (!SecureSettingsHelper.setCurrentTiles(context, targetTiles)) {
+        if (!SecureSettingsHelper.setCurrentTiles(context, targetTiles, allowRootProbe = true)) {
             return CreativeModeResult.WriteFailed
         }
         saveCreativeActiveLayer(context, targetLayer)

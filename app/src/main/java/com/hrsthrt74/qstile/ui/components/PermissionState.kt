@@ -94,7 +94,7 @@ class PermissionState(
     fun rootGrant() {
         scope.launch {
             // 先探测：无 su / 用户在管理器拒绝授权 / 超时均视为不可用
-            if (!RootHelper.isRootAvailable(forceRefresh = true)) {
+            if (!RootHelper.refreshAvailability()) {
                 Toast.makeText(
                     context,
                     context.getString(R.string.perm_root_unavailable_toast),

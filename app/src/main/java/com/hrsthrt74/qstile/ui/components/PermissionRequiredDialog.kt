@@ -20,9 +20,13 @@ import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.root.RootHelper
 import com.hrsthrt74.qstile.shizuku.Privilege
-import com.hrsthrt74.qstile.shizuku.ShizukuHelper
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -63,7 +67,8 @@ class PermissionRequiredState {
      * 底层 [AppDialog] 的显示状态。
      * 遮罩点击、返回键都由 [AppDialog] 统一转成 `dismiss()`，这里不重复处理。
      */
-    val dialog = DialogState()
+    val dialog = DialogState(onDismiss = ::onClosed)
+    private var retryJob: Job? = null
 
     /** 是否正在执行重试（期间两个按钮都禁用，避免重复触发同一次系统写入） */
     var isRetrying by mutableStateOf(false)
@@ -79,15 +84,15 @@ class PermissionRequiredState {
      *   并返回是否成功。**必须**真实返回结果，弹窗据此决定关不关。
      */
     fun show(retry: suspend () -> Boolean) {
+        // 替换请求时先使旧任务失效，即使两次登记的是同一个回调。
+        onClosed()
         retryAction = retry
-        isRetrying = false
         dialog.show()
     }
 
     /** 立即关闭弹窗并丢弃待重试动作 */
     fun dismiss() {
         dialog.dismiss()
-        onClosed()
     }
 
     /**
@@ -95,34 +100,39 @@ class PermissionRequiredState {
      *
      * @return true 表示业务成功（调用方应关闭弹窗）；false 表示仍失败（弹窗保持打开）
      */
-    suspend fun retry(): Boolean {
-        // 没有待重试动作（例如调试页直接展示）时视为失败，不做任何事
-        val action = retryAction ?: return false
+    suspend fun retry(): Boolean = coroutineScope {
+        val action = retryAction ?: return@coroutineScope false
+        if (isRetrying) return@coroutineScope false
+        val job = coroutineContext.job
+        retryJob = job
         isRetrying = true
-        val success = try {
-            // 用户可能已在管理器中补授 Root。等待探测更新缓存后再执行原操作，
-            // 若 Shizuku 已可用则优先使用它，避免额外触发 Root 授权。
-            if (!ShizukuHelper.isShizukuRunning() || !ShizukuHelper.checkPermission()) {
-                RootHelper.isRootAvailable(forceRefresh = true)
-            }
-            action()
+        try {
+            // 不提前执行 su，Shizuku 已授权但命令失败时也能重新探测 Root。
+            RootHelper.invalidateDenial()
+            ensureActive()
+            val success = action()
+            ensureActive()
+            if (success) retryAction = null
+            success
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // 业务内部异常同样按失败处理：弹窗保持打开，用户还能再试
             AppLog.e(TAG, "retry action threw", e)
             false
         } finally {
-            isRetrying = false
+            // 旧请求可能在新弹窗打开之后才结束，不能清除新请求的状态。
+            if (retryJob === job) {
+                retryJob = null
+                isRetrying = false
+            }
         }
-        // 成功即消费掉动作；失败则保留，用户可以继续点重试
-        if (success) retryAction = null
-        return success
     }
 
-    /**
-     * 关闭动画结束后的清理（由 [PermissionRequiredDialog] 的 `onDismissed` 调用）。
-     * 遮罩 / 返回键关闭时不会走 [dismiss]，这里兜住状态，避免残留 lambda 引用页面 ViewModel。
-     */
-    internal fun onClosed() {
+    /** 遮罩、返回键和主动替换均立即取消本次重试。 */
+    private fun onClosed() {
+        retryJob?.cancel()
+        retryJob = null
         retryAction = null
         isRetrying = false
     }
@@ -272,7 +282,5 @@ fun PermissionRequiredDialog(state: PermissionRequiredState) {
                 }
             }
         },
-        // 遮罩 / 返回键关闭后清理待重试动作
-        onDismissed = { state.onClosed() },
     )
 }

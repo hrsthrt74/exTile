@@ -249,8 +249,8 @@ fun SettingsScreen() {
     // 详见 awaitStartupFrames 注释。
     LaunchedEffect(Unit) {
         awaitStartupFrames()
+        // 首页也会预加载本页，系统磁贴按需读取，避免冷启动时请求 Root。
         viewModel.loadSettings(context)
-        viewModel.loadSystemTiles(context)
     }
 
     if (!viewModel.settingsLoaded) return

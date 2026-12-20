@@ -64,7 +64,11 @@ val LocalOverlayBackdrop = staticCompositionLocalOf<Backdrop?> { null }
  * @param initialShow 初始是否显示
  */
 @Stable
-class DialogState(initialShow: Boolean = false) {
+class DialogState(
+    initialShow: Boolean = false,
+    // 需要停止异步任务的弹窗在请求关闭时立即取消，无需等退场动画。
+    private val onDismiss: (() -> Unit)? = null,
+) {
 
     /** 当前是否显示（只读，外部通过 [show]/[dismiss] 控制） */
     var show by mutableStateOf(initialShow)
@@ -77,7 +81,9 @@ class DialogState(initialShow: Boolean = false) {
 
     /** 关闭对话框（等价于点击遮罩/返回键时的行为，供对话框内容里的按钮调用） */
     fun dismiss() {
+        if (!show) return
         show = false
+        onDismiss?.invoke()
     }
 }
 

@@ -15,6 +15,7 @@ import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.CreativeConfig
 import com.hrsthrt74.qstile.data.ThemeRepository
 import com.hrsthrt74.qstile.data.TileConfig
+import com.hrsthrt74.qstile.root.RootHelper
 import com.hrsthrt74.qstile.shizuku.SecureSettingsHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -262,13 +263,10 @@ class SettingsViewModel : ViewModel() {
         return result
     }
 
-    /**
-     * 加载系统磁贴配置（后台执行，不阻塞页面渲染）
-     */
-    fun loadSystemTiles(context: Context) {
-        viewModelScope.launch {
-            currentSysuiTiles = SecureSettingsHelper.getSysuiQsTiles(context) ?: ""
-        }
+    /** 跟随查看面板的生命周期，手动刷新时允许重新检测此前被拒绝的授权。 */
+    suspend fun loadSystemTiles(context: Context, retry: Boolean) {
+        if (retry) RootHelper.invalidateDenial()
+        currentSysuiTiles = SecureSettingsHelper.getSysuiQsTiles(context, allowRootProbe = true) ?: ""
     }
 
     /**
@@ -436,7 +434,7 @@ class SettingsViewModel : ViewModel() {
 
         // 5. 系统布局同步
         val applied = if (creative.enabled) {
-            ConfigRepository.applyCreativeLayer(context, creative.layer(creative.activeLayer))
+            ConfigRepository.applyCreativeLayer(context, creative.layer(creative.activeLayer), allowRootProbe = true)
         } else {
             ConfigRepository.applyNormalLayout(context)
         }
@@ -481,7 +479,7 @@ class SettingsViewModel : ViewModel() {
         val pending = pendingRestoreLayout ?: return false
         val target = pending.target
         val applied = if (target.enabled) {
-            ConfigRepository.applyCreativeLayer(context, target.layer(target.activeLayer))
+            ConfigRepository.applyCreativeLayer(context, target.layer(target.activeLayer), allowRootProbe = true)
         } else {
             ConfigRepository.applyNormalLayout(context)
         }
@@ -517,7 +515,7 @@ class SettingsViewModel : ViewModel() {
      * 从系统导入磁贴
      */
     suspend fun importFromSystem(context: Context): Boolean {
-        val tiles = SecureSettingsHelper.getCurrentTiles(context)
+        val tiles = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true)
         if (tiles.isNotEmpty()) {
             ConfigRepository.saveExpandedTiles(context, tiles)
             config = config.copy(expandedTiles = tiles)

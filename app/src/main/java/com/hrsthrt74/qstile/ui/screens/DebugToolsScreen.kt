@@ -136,8 +136,7 @@ fun DebugToolsScreen(onBack: () -> Unit) {
     var shizukuInstalled by remember { mutableStateOf(false) }
     var shizukuRunning by remember { mutableStateOf(false) }
     // Root 可用性（RootHelper 会话级缓存的三态结果：null=本会话未探测过）。
-    // 只读缓存、绝不在这里探测 su——探测会弹 Magisk 等管理器授权框，
-    // 只有权限卡片的「Root 授权」按钮点击时才会发生
+    // 自动刷新只读取缓存。主动添加磁贴时才允许首次探测。
     var rootCached by remember { mutableStateOf<Boolean?>(null) }
     var hasWriteSecureSettings by remember { mutableStateOf(false) }
     var hasQueryAllPackages by remember { mutableStateOf(false) }
@@ -876,7 +875,7 @@ fun DebugToolsScreen(onBack: () -> Unit) {
                                 scope.launch {
                                     try {
                                         // 获取当前磁贴列表（内部优先直接 API，Shizuku 兜底）
-                                        val currentTileList = SecureSettingsHelper.getCurrentTiles(context).toMutableList()
+                                        val currentTileList = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true).toMutableList()
                                         if (currentTileList.isEmpty()) {
                                             Toast.makeText(context, cannotGetTilesToast, Toast.LENGTH_SHORT).show()
                                             return@launch
@@ -892,7 +891,7 @@ fun DebugToolsScreen(onBack: () -> Unit) {
                                             currentTileList.add(tile.value)
                                         }
                                         // 立即设置到系统
-                                        val success = SecureSettingsHelper.setCurrentTiles(context, currentTileList)
+                                        val success = SecureSettingsHelper.setCurrentTiles(context, currentTileList, allowRootProbe = true)
                                         if (success) {
                                             Toast.makeText(context, addedToastTemplate.format(tile.displayName), Toast.LENGTH_SHORT).show()
                                             addTileSheetState.dismiss()
@@ -946,7 +945,7 @@ fun DebugToolsScreen(onBack: () -> Unit) {
                     scope.launch {
                         try {
                             // 获取当前磁贴列表（内部优先直接 API，Shizuku 兜底）
-                            val currentTileList = SecureSettingsHelper.getCurrentTiles(context).toMutableList()
+                            val currentTileList = SecureSettingsHelper.getCurrentTiles(context, allowRootProbe = true).toMutableList()
                             if (currentTileList.isEmpty()) {
                                 Toast.makeText(context, cannotGetTilesToast, Toast.LENGTH_SHORT).show()
                                 return@launch
@@ -962,7 +961,7 @@ fun DebugToolsScreen(onBack: () -> Unit) {
                                 currentTileList.add(value)
                             }
                             // 立即设置到系统
-                            val success = SecureSettingsHelper.setCurrentTiles(context, currentTileList)
+                            val success = SecureSettingsHelper.setCurrentTiles(context, currentTileList, allowRootProbe = true)
                             if (success) {
                                 Toast.makeText(context, addedToastTemplate.format(value), Toast.LENGTH_SHORT).show()
                                 addCustomTileSheetState.dismiss()
