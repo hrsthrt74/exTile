@@ -34,6 +34,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Community
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
@@ -47,6 +48,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
  * @param viewModel 设置页 ViewModel（分类卡片的展开/收起状态在它上面；读取留在组件内部，
  *        与拆分前的失效范围一致）
  * @param authorSheetState 作者信息 Sheet 状态
+ * @param contributorsSheetState 所有贡献者 Sheet 状态
  * @param updateSheetState 检查更新 Sheet 状态
  * @param donateSheetState 打赏 Sheet 状态（界面本体是 ui/components/DonateSheet，与主页共用）
  */
@@ -54,6 +56,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 fun AboutCategoryCard(
     viewModel: SettingsViewModel,
     authorSheetState: SheetState,
+    contributorsSheetState: SheetState,
     updateSheetState: SheetState,
     donateSheetState: SheetState,
 ) {
@@ -95,6 +98,14 @@ fun AboutCategoryCard(
                         .squircleClip(8.dp)
                 )
             }
+        )
+
+        // 所有贡献者：紧跟在作者条目下方，点击打开贡献者列表 Sheet（一人一张玻璃卡片）
+        ArrowPreference(
+            title = stringResource(R.string.settings_contributors_title),
+            summary = stringResource(R.string.settings_contributors_summary),
+            onClick = { contributorsSheetState.show() },
+            startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.SharedMembers) }
         )
 
         // 版本号：点击弹出「检查更新」Sheet（自动检查开关 / 检查状态 / 手动检查）

@@ -191,6 +191,10 @@
     <string name="settings_cat_about">关于</string>
     <string name="settings_author_role">主开发 / 设计</string>
     <string name="settings_author_avatar">作者头像</string>
+    <string name="settings_contributors_title">所有贡献者</string>
+    <string name="settings_contributors_summary">共同构成本项目的 Contributors</string>
+    <string name="settings_contributors_intro">本项目由以下贡献者共同构成。\n在此对所有贡献者表示感谢。</string>
+    <string name="settings_contributor_avatar">%1$s 的头像</string>
     <string name="settings_version_title">版本</string>
     <string name="settings_donate_title">支持作者</string>
     <!-- QQ 群条目标题：带上平台名，避免"交流群"指向不明；该条目不再显示 summary -->

@@ -1,5 +1,8 @@
 // 导入 java.util.Properties 用于读取签名配置文件
 // （在 Kotlin DSL 里 "java" 会被解析成 java 插件扩展，必须用 import 才能引用 java.util 包）
+import groovy.json.JsonSlurper
+import java.net.HttpURLConnection
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -18,6 +21,82 @@ val copyDocsAssets by tasks.registering(Copy::class) {
         include("PRIVACY_POLICY.md", "TERMS_OF_SERVICE.md", "CHANGELOG*.md")
     }
     into(layout.buildDirectory.dir("generated/docsAssets"))
+}
+
+// 打包期拉取贡献者：请求 GitHub 贡献者 API，下载头像并生成 contributors.json 作为 assets 打包进应用。
+// 这样贡献者列表随每次构建自动更新，运行时完全离线；网络失败时退回 app/contributors-fallback 的静态清单。
+val fetchContributors by tasks.registering {
+    val outputDir = layout.buildDirectory.dir("generated/contributorsAssets")
+    val fallbackDir = rootProject.file("app/contributors-fallback")
+    outputs.dir(outputDir)
+    // 每次构建都重新拉取，保证新贡献者能随下一次打包自动进入应用
+    outputs.upToDateWhen { false }
+    doLast {
+        val outRoot = outputDir.get().asFile
+        outRoot.deleteRecursively()
+        outRoot.mkdirs()
+
+        val apiUrl = "https://api.github.com/repos/hrsthrt74/exTile/contributors?per_page=100"
+        val timeoutMs = 8_000
+
+        fun fetchBytes(url: String): ByteArray {
+            val connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                // GitHub API 要求必须携带 User-Agent，否则直接 403
+                setRequestProperty("User-Agent", "exTile-Android")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            try {
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    error("HTTP ${connection.responseCode} for $url")
+                }
+                return connection.inputStream.use { it.readBytes() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        try {
+            val body = fetchBytes(apiUrl).toString(Charsets.UTF_8)
+            @Suppress("UNCHECKED_CAST")
+            val items = JsonSlurper().parseText(body) as List<Map<String, Any?>>
+            val entries = mutableListOf<Map<String, String>>()
+            val avatarDir = outRoot.resolve("contributors").apply { mkdirs() }
+            items.forEach { item ->
+                val login = (item["login"] as? String)?.takeIf { it.isNotBlank() } ?: return@forEach
+                // 文件名只保留字母数字下划线，避免不同 login 中的特殊字符产生非法资源名
+                val safeName = login.replace(Regex("[^A-Za-z0-9_]"), "_")
+                val avatarUrl = (item["avatar_url"] as? String)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { if (it.contains("?")) "$it&s=160" else "$it?s=160" }
+                    ?: "https://github.com/$login.png?size=160"
+                val avatarBytes = fetchBytes(avatarUrl)
+                avatarDir.resolve("avatar_$safeName.png").writeBytes(avatarBytes)
+                entries += mapOf(
+                    "name" to login,
+                    "login" to login,
+                    "avatar" to "contributors/avatar_$safeName.png",
+                )
+            }
+            if (entries.isEmpty()) error("empty contributors list")
+
+            val json = entries.joinToString(prefix = "[\n", postfix = "\n]\n", separator = ",\n") { entry ->
+                "  {\n" +
+                    "    \"name\": \"${entry["name"]}\",\n" +
+                    "    \"login\": \"${entry["login"]}\",\n" +
+                    "    \"avatar\": \"${entry["avatar"]}\"\n" +
+                    "  }"
+            }
+            outRoot.resolve("contributors").resolve("contributors.json").writeText(json, Charsets.UTF_8)
+            logger.lifecycle("fetchContributors: fetched ${entries.size} contributors from GitHub")
+        } catch (e: Exception) {
+            logger.warn("fetchContributors: failed (${e.message}), falling back to bundled snapshot")
+            outRoot.deleteRecursively()
+            fallbackDir.copyRecursively(outRoot, overwrite = true)
+        }
+    }
 }
 
 // 读取项目根目录下的 keystore.properties（含签名密码等敏感信息，已被 .gitignore 忽略）
@@ -108,11 +187,14 @@ android {
 
     // 使用确定的生成目录，避免 Android SourceSet API 拒绝 Provider 类型目录。
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/docsAssets").get().asFile)
+    // 打包期生成的贡献者清单与头像（contributors/contributors.json + contributors/avatar_*.png）
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/contributorsAssets").get().asFile)
 }
 
 // Android 资源任务不会自动依赖自定义 Copy 任务，因此显式建立构建顺序。
 tasks.named("preBuild") {
     dependsOn(copyDocsAssets)
+    dependsOn(fetchContributors)
 }
 
 dependencies {

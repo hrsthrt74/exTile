@@ -50,6 +50,7 @@ import com.hrsthrt74.qstile.ui.screens.settings.AppPickerSheet
 import com.hrsthrt74.qstile.ui.screens.settings.AppearanceCategoryCard
 import com.hrsthrt74.qstile.ui.screens.settings.AuthorSheet
 import com.hrsthrt74.qstile.ui.screens.settings.BackupRestoreSheet
+import com.hrsthrt74.qstile.ui.screens.settings.ContributorsSheet
 import com.hrsthrt74.qstile.ui.screens.settings.CustomTileLabelSheet
 import com.hrsthrt74.qstile.ui.screens.settings.DataCategoryCard
 import com.hrsthrt74.qstile.ui.screens.settings.DeleteBackupDialog
@@ -137,6 +138,8 @@ fun SettingsScreen() {
     val donateSheetState = rememberSheetState()
     // 作者信息（hrsthrt74 各社交平台入口）Sheet 的显示状态
     val authorSheetState = rememberSheetState()
+    // 所有贡献者（感谢文案 + 贡献者卡片列表）Sheet 的显示状态
+    val contributorsSheetState = rememberSheetState()
     // 检查更新 Sheet（点击「版本」条目弹出：自动检查开关 + 检查状态 + 手动检查）的显示状态
     val updateSheetState = rememberSheetState()
     // 从系统导入磁贴的确认对话框显示状态
@@ -371,6 +374,7 @@ fun SettingsScreen() {
                         AboutCategoryCard(
                             viewModel = viewModel,
                             authorSheetState = authorSheetState,
+                            contributorsSheetState = contributorsSheetState,
                             updateSheetState = updateSheetState,
                             donateSheetState = donateSheetState,
                         )
@@ -407,6 +411,9 @@ fun SettingsScreen() {
 
     // ---- 作者信息 Sheet ----
     AuthorSheet(state = authorSheetState)
+
+    // ---- 所有贡献者 Sheet ----
+    ContributorsSheet(state = contributorsSheetState)
 
     // ---- 检查更新 Sheet ----
     UpdateSheet(state = updateSheetState, scope = scope)
