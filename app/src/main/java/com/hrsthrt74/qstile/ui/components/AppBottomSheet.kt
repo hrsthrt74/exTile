@@ -207,6 +207,8 @@ fun AppBottomSheet(
     fullBleedContent: Boolean = false,
     contentExtendsUnderHeader: Boolean = false,
     backdrop: Backdrop? = LocalOverlayBackdrop.current,
+    // 多列表面板由当前列表驱动头部，其他面板继续使用内置嵌套滚动。
+    scrollOffset: (() -> Float)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // 读取当前窗口高度（与 miuix 内部一致），按比例计算内容区的最大高度
@@ -343,6 +345,7 @@ fun AppBottomSheet(
             // 标题下方 TabRow/搜索框伸到头顶）都按「开启」设计，故这里**必须显式传 true**，
             // 否则会退回堆叠式头部（内容起始位置和模糊带都没了）。
             progressiveBlur = true,
+            scrollOffset = scrollOffset,
             modifier = modifier,
             allowDismiss = allowDismiss,
             enableNestedScroll = enableNestedScroll,

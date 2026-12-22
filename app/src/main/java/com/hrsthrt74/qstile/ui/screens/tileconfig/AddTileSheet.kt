@@ -16,14 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import com.hrsthrt74.qstile.ui.components.addTileTrackColor
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +33,7 @@ import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.ui.components.AppBottomSheet
 import com.hrsthrt74.qstile.ui.components.AppChip
 import com.hrsthrt74.qstile.ui.components.GlassSearchField
+import com.hrsthrt74.qstile.ui.components.LocalOverlayBackdrop
 import com.hrsthrt74.qstile.ui.components.SheetState
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.SymbolIconButtonSize
@@ -41,20 +41,17 @@ import com.hrsthrt74.qstile.ui.components.sheetSideInset
 import com.hrsthrt74.qstile.ui.rememberBlurBackdrop
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.TileConfigViewModel
-import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
-import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.material.GlassShape
-import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -117,7 +114,8 @@ fun AddTileSheet(
     val sideInset = sheetSideInset()
 
     // 当前选中的来源 Tab：0 = 系统磁贴，1 = 第三方磁贴（关闭 Sheet 后复位为 0）
-    var addTileTab by remember { mutableIntStateOf(0) }
+    var page by remember { mutableStateOf(PickerPage(0)) }
+    val addTileTab = page.tab
     // 头部是否处于搜索态：false = 显示 TabRow，true = 显示搜索框
     var searchActive by remember { mutableStateOf(false) }
     // 「连续放置」开关：开启后点击磁贴不会收起 Sheet，可以连续添加多个
@@ -143,21 +141,23 @@ fun AddTileSheet(
         else viewModel.customSearchQuery = newQuery
     }
 
-    // 列表层的采样源（只含列表，不含头部）：头部玻璃控件的 backdrop **必须在 Sheet 内单独录制**，
-    // 不能传页面级 backdrop，否则采样到的是 Sheet 后面的编辑页，看起来像「穿透了 Sheet」。
-    //
-    // rc01 起头部属于 Sheet 的头部槽位，Sheet 内部已经录了一份「body（= 列表层）」的 scene backdrop
-    // 并通过 GlassHeaderContext 下发（优先级高于这里传的），所以正常情况下这份录制只作兜底：
-    // 页面没有 backdrop（Oobe / 调试工具）或 Sheet 侧录制不可用时才轮到它。
-    // 模糊关闭 / 不支持 / 经典风格时返回 null：经典风格不需要录制（省一次离屏绘制），
-    // 玻璃控件在 backdrop 不可用时回退纯色。
-    val headerBackdrop = rememberBlurBackdrop(enabled = isGlassStyle && themeSettings.enableBlur)
+    // Sheet 自己采样页面，头部只采样 Sheet 场景。无页面背景时才单独录制列表。
+    val blurEnabled = isGlassStyle && themeSettings.enableBlur && isRuntimeShaderSupported()
+    val fallbackBackdrop = rememberBlurBackdrop(
+        enabled = blurEnabled && LocalOverlayBackdrop.current == null
+    )
 
-    // 两个 Tab 各自「列表是否已滚动（头部下方有内容）」。
-    // 只有当前 Tab 的那份会生效：切换到第三方时系统列表可能已滚到一半，
-    // 不能拿它决定另一个 Tab 的头部状态。由两个 Picker 通过 onScrolledChange 回填。
-    val headerScrolledByTab = remember { mutableStateListOf(false, false) }
-    val headerScrolled = headerScrolledByTab[addTileTab]
+    // 必须在各头部槽位内读取，才能拿到 Miuix 为这个 Sheet 提供的同一份场景。
+    @Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
+    @Composable
+    fun headerScene(): Backdrop? {
+        if (!blurEnabled) return null
+        return top.yukonga.miuix.kmp.glass.internal.LocalGlassHeaderContext.current?.backdrop
+            ?: fallbackBackdrop
+    }
+
+    // 只观察当前页，退场列表的惯性滚动不会再影响头部。
+    val headerScrolled = page.gridState.canScrollBackward
 
     // 头部内容（TabRow ⇄ 搜索框，原位交叉淡入淡出 + 轻微缩放）。
     // 同一份内容两用：玻璃风格进 Sheet 的头部槽位，经典风格由 AppBottomSheet 放在列表上方。
@@ -167,6 +167,7 @@ fun AddTileSheet(
     // 这里再加一份就会翻倍——表现为 TabRow / 搜索框明显比列表窄一圈。
     // 底部让出 8dp：列表的 contentPadding.top 会再补 8dp，使首屏条目与头部之间留出呼吸感。
     val headerContent: @Composable () -> Unit = {
+        val headerBackdrop = headerScene()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -194,46 +195,26 @@ fun AddTileSheet(
                         onExpandedChange = {},
                         label = stringResource(R.string.common_search),
                         backdrop = headerBackdrop,
+                        headerScrolled = headerScrolled,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else if (isGlassStyle && headerBackdrop != null) {
-                    // 玻璃风格：官方 GlassSegmentedTabRow（胶囊轨道 + 滑动指示器）
-                    //
-                    // 轮廓：miuix 的 GlassSegmentedTabRow 没有开放 shape 参数，内部写死
-                    // GlassShape(height / 2, smoothing = 0f)（正圆胶囊），这里仍在最外层再裁一次
-                    // ——轨道 / 指示器 / 标签是同一尺寸的嵌套结构，一起裁不会互相裁坏；
-                    // 裁剪同时让胶囊外的四个角落不响应点击（对分段控件是预期行为）。
-                    //
-                    // 阴影（关键）：玻璃阴影是 drawBehind 画的、会溢出节点边界，
-                    // 塞在 clip 之内只会被裁成一圈硬边。故改成**画在裁剪之前**：
-                    // glassShadow 挂在外层 Box、clip 在其之后，阴影就能完整铺在胶囊外侧。
-                    // 颜色用库自带的 GlassShadows.Float（纯黑 + 低透明度，随缩放自动外扩），
-                    // 不要贴主题色 / onSurface：浅色模式下那会变成一圈亮色，看着像「反色的阴影」。
-                    val tabTrackShape = remember {
-                        GlassShape(GlassSegmentedTabRowDefaults.Height / 2, smoothing = 0f)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .glassShadow(tabTrackShape, GlassShadows.Float)
-                            .clip(Capsule())
-                    ) {
-                        GlassSegmentedTabRow(
-                            tabs = tabLabels,
-                            selectedIndex = addTileTab,
-                            onSelect = { index ->
-                                // 只在真正切换时给触感反馈
-                                if (index != addTileTab) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    addTileTab = index
-                                }
-                            },
-                            backdrop = headerBackdrop,
-                            // 阴影已在外层画好（见上）；组件内部再画会被外层 clip 裁成硬边
-                            shadow = null,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    // 与 Miuix Demo 一致，列表离开顶部后由组件渐显玻璃材质和阴影。
+                    GlassSegmentedTabRow(
+                        tabs = tabLabels,
+                        selectedIndex = addTileTab,
+                        onSelect = { index ->
+                            // 只在真正切换时给触感反馈
+                            if (index != addTileTab) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                page = PickerPage(index)
+                            }
+                        },
+                        backdrop = headerBackdrop,
+                        surfaceAlpha = if (headerScrolled) 1f else 0f,
+                        trackColor = addTileTrackColor(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     // 经典风格：Miuix 描边分段控件
                     TabRowWithContour(
@@ -242,7 +223,7 @@ fun AddTileSheet(
                         onTabSelected = { index ->
                             if (index != addTileTab) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                addTileTab = index
+                                page = PickerPage(index)
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -275,7 +256,7 @@ fun AddTileSheet(
                 if (searchActive) R.string.common_close else R.string.common_search
             )
             if (isGlassStyle) {
-                GlassIconButton(onClick = onSearchClick) {
+                GlassIconButton(onClick = onSearchClick, backdrop = headerScene()) {
                     SymbolIcon(
                         symbol = if (searchActive) MiuixIcons.Symbol.Close1
                         else MiuixIcons.Symbol.Search,
@@ -299,16 +280,12 @@ fun AddTileSheet(
         },
         // 标题栏右侧：「连续放置」开关（自绘胶囊 Chip，靠底色区分开关态）
         //
-        // 玻璃风格传 headerBackdrop → AppChip 走玻璃形态：常驻半透明底色 + 叠一层真实背景模糊
-        // （材质与左边 GlassIconButton 同源），静止时也有底、不会像一段普通文字。
-        // 经典风格 headerBackdrop 本来就是 null（rememberBlurBackdrop 只在该风格下录制），
-        // 于是 AppChip 自动退回实色胶囊，调用点不用再判断风格。
         endAction = {
             AppChip(
                 text = stringResource(R.string.config_add_continuous),
                 selected = continuousAdd,
                 onClick = { continuousAdd = !continuousAdd },
-                backdrop = headerBackdrop,
+                backdrop = headerScene(),
                 // 列表滚起来（头部下方有内容）后，玻璃材质才浮现：模糊 / 描边 / 阴影一起淡入。
                 // 静止时只有底色，没有描边和投影。
                 headerActive = headerScrolled,
@@ -317,12 +294,17 @@ fun AddTileSheet(
         // 头部下方的 TabRow / 搜索框：玻璃风格进 Sheet 的浮层头部（随头部一起浮在列表之上、
         // 不会被模糊带模糊，头部高度也一并被测量），经典风格由 AppBottomSheet 放在列表上方
         headerBottomContent = headerContent,
+        // Miuix 只判断偏移是否超过半个像素，首项离屏后保持正值。
+        scrollOffset = {
+            val grid = page.gridState
+            if (grid.firstVisibleItemIndex > 0) 1f else grid.firstVisibleItemScrollOffset.toFloat()
+        },
         // 关闭动画完成后清空两个 Tab 各自的搜索关键字、退出搜索态与连续放置，并把 Tab 复位到「系统磁贴」
         onDismissed = {
             viewModel.clearAddSearchQuery()
             viewModel.clearCustomSearchQuery()
             viewModel.clearCustomTileValue()
-            addTileTab = 0
+            page = PickerPage(0)
             searchActive = false
             continuousAdd = false
         },
@@ -341,10 +323,10 @@ fun AddTileSheet(
                 .fillMaxWidth()
                 // Tab 切换的横向滑动只在面板边缘被裁：不加这层裁剪，两页在滑动过程中会溢出到面板外
                 .clipToBounds()
-                // 列表层既是内容层，也是玻璃头部控件的 backdrop 录制层
+                // 仅在缺少 Sheet 场景时录制列表，供所有头部控件共用
                 // （头部浮层在其之外，不会被自身采样）
                 .then(
-                    if (headerBackdrop != null) Modifier.layerBackdrop(headerBackdrop)
+                    if (fallbackBackdrop != null) Modifier.layerBackdrop(fallbackBackdrop)
                     else Modifier
                 )
         ) {
@@ -355,9 +337,9 @@ fun AddTileSheet(
             // 方向：切到更靠后的 Tab 从右侧进来，切回去则从左。
             // 出场比入场快（150ms vs 220ms），旧页先让位、新页随后就位。
             AnimatedContent(
-                targetState = addTileTab,
+                targetState = page,
                 transitionSpec = {
-                    val forward = targetState > initialState
+                    val forward = targetState.tab > initialState.tab
                     (
                         fadeIn(animationSpec = tween(220)) +
                             slideInHorizontally(animationSpec = tween(220)) {
@@ -371,16 +353,15 @@ fun AddTileSheet(
                         )
                 },
                 label = "addTileTabContent",
-            ) { tab ->
-                when (tab) {
+            ) { picker ->
+                when (picker.tab) {
                     0 -> SystemTilePicker(
                         viewModel = viewModel,
                         topPadding = topPadding,
                         sidePadding = sideInset,
                         continuousAdd = continuousAdd,
                         onDismissSheet = { state.dismiss() },
-                        // 只写自己那份：另一个 Tab 的滚动状态互不影响
-                        onScrolledChange = { headerScrolledByTab[0] = it },
+                        gridState = picker.gridState,
                     )
                     else -> ThirdPartyTilePicker(
                         viewModel = viewModel,
@@ -388,10 +369,15 @@ fun AddTileSheet(
                         sidePadding = sideInset,
                         continuousAdd = continuousAdd,
                         onDismissSheet = { state.dismiss() },
-                        onScrolledChange = { headerScrolledByTab[1] = it },
+                        gridState = picker.gridState,
                     )
                 }
             }
         }
     }
+}
+
+/** 切换来源时创建新列表，动画中的旧页仍持有自己的滚动位置。 */
+private class PickerPage(val tab: Int) {
+    val gridState = LazyGridState()
 }

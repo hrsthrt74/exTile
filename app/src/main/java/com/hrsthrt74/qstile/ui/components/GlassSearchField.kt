@@ -1,5 +1,9 @@
 package com.hrsthrt74.qstile.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -10,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -58,6 +63,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param backdrop 玻璃要采样的背景；为 null（模糊关闭 / 运行时 shader 不支持 / 经典风格）时
  *   回退成普通 [InputField]（用官方下沉底色，否则透明底会让文字悬空）
  * @param modifier 应用到输入框容器上的修饰符
+ * @param headerScrolled 列表是否离开顶部，未传时保持常驻玻璃且不加轨道底色
  */
 @Composable
 fun GlassSearchField(
@@ -69,6 +75,7 @@ fun GlassSearchField(
     label: String,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    headerScrolled: Boolean? = null,
 ) {
     // 没有可采样的背景：回退成普通输入框（保持和改造前完全一样的观感）
     if (backdrop == null) {
@@ -98,6 +105,12 @@ fun GlassSearchField(
     // 与同屏的 GlassSegmentedTabRow 共用同一套材质 / 描边
     val material = GlassSegmentedTabRowDefaults.material()
     val stroke = GlassSegmentedTabRowDefaults.stroke()
+    // 与分段标签栏一致，玻璃、描边和阴影同步渐显，文字不参与渐变。
+    val surfaceAlpha by animateFloatAsState(
+        targetValue = if (headerScrolled == false) 0f else 1f,
+        animationSpec = tween(450, easing = LinearEasing),
+        label = "searchSurfaceAlpha",
+    )
 
     Box(
         modifier = modifier
@@ -109,17 +122,28 @@ fun GlassSearchField(
             modifier = Modifier
                 .matchParentSize()
                 // 阴影画在裁剪之前：否则会被下面的 clip 裁成一圈硬边
-                .glassShadow(shape, GlassShadows.Float)
+                .glassShadow(shape, GlassShadows.Float, alpha = surfaceAlpha)
                 .clip(Capsule())
-                .glass(
-                    backdrop = backdrop,
-                    shape = shape,
-                    material = material,
-                    stroke = stroke,
-                    // 薄玻璃层不做折射，避免输入文字被扭曲
-                    shading = false,
+                .background(
+                    if (headerScrolled == null) Color.Transparent
+                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                ),
+        ) {
+            // 顶部只画淡底色，不录制玻璃层。
+            if (surfaceAlpha > 0f) {
+                Box(
+                    Modifier.matchParentSize()
+                        .graphicsLayer { alpha = surfaceAlpha }
+                        .glass(
+                            backdrop = backdrop,
+                            shape = shape,
+                            material = material,
+                            stroke = stroke,
+                            shading = false,
+                        )
                 )
-        )
+            }
+        }
         // 输入框本体：底色透明，让下面这层玻璃材质透出来
         InputField(
             query = query,

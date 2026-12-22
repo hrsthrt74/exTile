@@ -19,13 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,6 +45,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -100,18 +98,8 @@ internal fun SystemTilePicker(
     sidePadding: Dp,
     continuousAdd: Boolean,
     onDismissSheet: () -> Unit,
-    onScrolledChange: (Boolean) -> Unit = {},
+    gridState: LazyGridState,
 ) {
-    // 列表滚动状态：既交给 LazyVerticalGrid，也作为「头部下方是否已有内容」的信号上报给调用点，
-    // 决定标题栏里「连续放置」Chip 的玻璃材质（模糊 / 描边 / 阴影）要不要浮现——
-    // 与 miuix 头部按钮看 `materialProgress`、`isContentScrolled` 是同一个判断口径。
-    val gridState = rememberLazyGridState()
-    val reportScrolled = rememberUpdatedState(onScrolledChange)
-    LaunchedEffect(gridState) {
-        snapshotFlow {
-            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
-        }.collect { reportScrolled.value(it) }
-    }
     val context = LocalContext.current
     // 当前已添加的磁贴（含固定卡片、edit、exTile，用于过滤重复项）。
     // 必须用 currentTileSet 而不是 config.expandedTiles：创造模式下编辑的是某一层，
@@ -201,14 +189,14 @@ internal fun SystemTilePicker(
                 tilesByCategory.forEach { (category, tiles) ->
                     // 分类标题
                     item(key = "category:$category", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
+                        SmallTitle(
                             text = category,
-                            style = MiuixTheme.textStyles.subtitle,
+                            // 沿用 SmallTitle 的主题色，仅将起始边距从 8dp 增至 12dp。
+                            insideMargin = PaddingValues(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
                             modifier = Modifier
                                 // 分类被整组加完时跟着淡出，不要「啪」地消失
                                 // （animateItem 要挂在 item 根节点上，故放在 padding 之前）
                                 .animateItem(fadeInSpec = null, fadeOutSpec = tween(160))
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
                         )
                     }
 
@@ -276,18 +264,8 @@ internal fun ThirdPartyTilePicker(
     sidePadding: Dp,
     continuousAdd: Boolean,
     onDismissSheet: () -> Unit,
-    onScrolledChange: (Boolean) -> Unit = {},
+    gridState: LazyGridState,
 ) {
-    // 列表滚动状态：既交给 LazyVerticalGrid，也作为「头部下方是否已有内容」的信号上报给调用点，
-    // 决定标题栏里「连续放置」Chip 的玻璃材质（模糊 / 描边 / 阴影）要不要浮现——
-    // 与 miuix 头部按钮看 `materialProgress`、`isContentScrolled` 是同一个判断口径。
-    val gridState = rememberLazyGridState()
-    val reportScrolled = rememberUpdatedState(onScrolledChange)
-    LaunchedEffect(gridState) {
-        snapshotFlow {
-            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
-        }.collect { reportScrolled.value(it) }
-    }
     val context = LocalContext.current
 
     // 检查是否有 QUERY_ALL_PACKAGES 权限（没有就无法枚举其他应用的 Service）

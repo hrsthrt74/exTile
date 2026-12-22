@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -30,12 +31,17 @@ import top.yukonga.miuix.kmp.glass.glass
 import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.drawEdgeStroke
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
 
 /** 选中态配色过渡时长：150ms，切换时底色/文字色平滑补间，不硬切。 */
 private const val ChipColorTransitionDurationMs = 150
+
+/** 添加磁贴面板的标签轨道和未选中胶囊共用的底色。 */
+@Composable
+internal fun addTileTrackColor() = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
 
 /** 玻璃胶囊的圆角兜底值（首帧尚未测量出高度时使用，一般与实测半高一致）。 */
 private val ChipFallbackRadius = 20.dp
@@ -47,7 +53,7 @@ private val ChipFallbackRadius = 20.dp
  * 加一点纵向留白让它在标题栏里更立得住。两个形态共用这两个值，改一处即可。
  */
 private val ChipHorizontalPadding = 16.dp
-private val ChipVerticalPadding = 9.dp
+private val ChipVerticalPadding = 10.dp
 
 /**
  * 通用可选中胶囊 Chip（参照 afdian 项目的同名组件裁剪而来）。
@@ -200,13 +206,13 @@ private fun GlassChip(
     backdrop: Backdrop,
     headerActive: Boolean,
 ) {
-    // 常驻底色：选中 = 主色（90%），未选中 = 官方头部按钮底色（55%）。
+    // 常驻底色：选中 = 主色（90%），未选中 = 标签轨道底色。
     // 都保留一点透明度，让下面的模糊能透出来，不至于把玻璃糊成一块实色。
     val fillColor by animateColorAsState(
         targetValue = if (selected) {
             MiuixTheme.colorScheme.primary.copy(alpha = 0.90f)
         } else {
-            GlassBottomSheetDefaults.buttonFill().copy(alpha = 0.55f)
+            addTileTrackColor()
         },
         animationSpec = tween(ChipColorTransitionDurationMs),
         label = "appChipGlassFill",
@@ -258,10 +264,10 @@ private fun GlassChip(
                     .glass(
                         backdrop = backdrop,
                         shape = shape,
-                        // 材质整体跟随进度淡入（alpha 同时作用于模糊、材质、描边）
+                        // 模糊与上层高光共用渐显进度，避免重复描边。
                         alpha = glassProgress,
                         material = material,
-                        stroke = stroke,
+                        stroke = null,
                         // 薄玻璃不做折射：小胶囊里折射会让文字边缘发毛
                         shading = false,
                     ),
@@ -272,7 +278,12 @@ private fun GlassChip(
             modifier = Modifier
                 .matchParentSize()
                 .clip(Capsule())
-                .background(fillColor),
+                .background(fillColor)
+                .drawWithContent {
+                    drawContent()
+                    // 高光最后画，避免被选中态的主色底遮住。
+                    drawEdgeStroke(shape, stroke, glassProgress)
+                },
         )
         // 3) 文字层（内边距在这里给，底色与玻璃才能铺满整个胶囊）
         Text(
