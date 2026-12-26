@@ -171,6 +171,10 @@ fun TileConfigScreen() {
     // 配置尚未从 DataStore 读出前不渲染页面主体（未就绪就空白，与主题/OOBE 的门控策略一致）
     if (!viewModel.isConfigLoaded) return
 
+    // 创造模式层 Tab 的材质 / 阴影是否显现：等价于 demo 的 contentUnderTopBar——
+    // 网格内容滑到 Tab 下方（或过顶下拉回弹）时为 true，停在顶部时为 false（无阴影）
+    var layerTabsSurfaceActive by remember { mutableStateOf(false) }
+
     // 磁贴操作菜单的锚点表：由 TileConfigGridPane 里每个磁贴注册（见 TileGridItem），
     // 菜单层在下面 Scaffold 之外读取。放在页面级而不是网格内，是为了让菜单脱离
     // pageBackdrop 的录制子树（详见菜单层处的注释）。
@@ -229,6 +233,8 @@ fun TileConfigScreen() {
                             isGlassStyle = themeSettings.progressiveBlur,
                             // 拖拽排序期间禁止切层：整体替换列表会打断 Reorderable 的拖拽状态
                             enabled = !viewModel.isDragging,
+                            // 滚动到内容下方才显示玻璃材质与阴影（静止时只有实色轨道）
+                            surfaceActive = layerTabsSurfaceActive,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         )
                     }
@@ -253,6 +259,7 @@ fun TileConfigScreen() {
                 tileMenuAnchors = tileMenuAnchors,
                 iconBackdrop = pageBackdrop,
                 onPermissionRequired = permissionRequiredState::show,
+                onContentScrolledChange = { layerTabsSurfaceActive = it },
             )
         }
     }

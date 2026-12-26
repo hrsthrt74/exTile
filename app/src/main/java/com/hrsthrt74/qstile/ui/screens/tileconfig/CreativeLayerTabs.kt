@@ -1,29 +1,22 @@
 package com.hrsthrt74.qstile.ui.screens.tileconfig
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.CreativeLayer
-import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
-import top.yukonga.miuix.kmp.glass.glassShadow
-import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
@@ -37,9 +30,11 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
  * 3. Tab 位于顶栏内，天然处在「内容区 backdrop」的**子树之外**，玻璃采样不会自采样成环
  *    （miuix 明确要求 backdrop 必须在被采样子树之外，违反会绘制期无限递归、native 栈溢出）。
  *
- * 玻璃形态直接复用「添加磁贴」Sheet 里的写法：
- * - `GlassSegmentedTabRow` 内部写死正圆胶囊形状，这里在外层再裁一次保持一致；
- * - **阴影必须画在裁剪之前**（`glassShadow` 挂在外层 Box、`clip` 在其后），否则会被裁成一圈硬边；
+ * 玻璃形态参考 miuix demo 的写法（GlassPage 里的 `GlassSegmentedTabRow`）：
+ * - **材质与阴影都由 `surfaceAlpha` 驱动**——内容滑到 Tab 下方时为 1（玻璃 + `GlassShadows.Float` 阴影），
+ *   静止在顶部时为 0（只剩不透明的休息轨道、没有阴影），过渡由组件内部统一做 450ms 线性动画；
+ * - 组件内部的绘制顺序本身就是「先 glassShadow 再 clip(trackShape)」，阴影不会被裁成硬边，
+ *   不需要外层再自己包一层阴影与胶囊裁剪；
  * - 阴影色只用库自带的 `GlassShadows.Float`（纯黑低透明），不要贴主题色——浅色模式下会变成
  *   一圈亮色，看着像「反色的阴影」。
  *
@@ -48,6 +43,8 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
  * @param backdrop 顶栏的采样源（录在内容区 Box 上，本组件在其子树之外）
  * @param isGlassStyle 应用风格开关：true = Glass，false = 经典
  * @param enabled 是否允许切换；拖拽排序期间传 false，避免列表整体替换打断拖拽
+ * @param surfaceActive 网格内容是否已滑到 Tab 下方（即是否处于滚动状态）。
+ *        false = 停在顶部，轨道为不透明实色、无阴影；true = 显示玻璃材质与阴影
  */
 @Composable
 fun CreativeLayerTabBar(
@@ -56,6 +53,7 @@ fun CreativeLayerTabBar(
     backdrop: LayerBackdrop?,
     isGlassStyle: Boolean,
     enabled: Boolean,
+    surfaceActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -74,28 +72,17 @@ fun CreativeLayerTabBar(
     }
 
     if (isGlassStyle && backdrop != null) {
-        // 轨道形状 = 高度一半的正圆胶囊（与 miuix 内部一致），只为给外层的阴影用
-        val tabTrackShape = remember {
-            GlassShape(GlassSegmentedTabRowDefaults.Height / 2, smoothing = 0f)
-        }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                // 阴影先画（会溢出节点边界）
-                .glassShadow(tabTrackShape, GlassShadows.Float)
-                // 再裁剪：轨道 / 指示器 / 标签同尺寸嵌套，一起裁不会互相裁坏
-                .clip(Capsule())
-        ) {
-            GlassSegmentedTabRow(
-                tabs = tabLabels,
-                selectedIndex = selectedLayer - 1,
-                onSelect = selectLayer,
-                backdrop = backdrop,
-                // 阴影已在外层画好，组件内部再画会被外层 clip 裁成硬边
-                shadow = null,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        // 参考 miuix demo：surfaceAlpha 只在内容滑到 Tab 下方时为 1。
+        // 组件内部按 rampState（450ms 线性）联动玻璃材质与阴影，静止时为 0（不显示阴影）。
+        GlassSegmentedTabRow(
+            tabs = tabLabels,
+            selectedIndex = selectedLayer - 1,
+            onSelect = selectLayer,
+            backdrop = backdrop,
+            modifier = modifier.fillMaxWidth(),
+            surfaceAlpha = if (surfaceActive) 1f else 0f,
+            shadow = GlassShadows.Float,
+        )
     } else {
         // 经典风格：Miuix 描边分段控件
         TabRowWithContour(

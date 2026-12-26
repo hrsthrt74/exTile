@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -188,6 +189,8 @@ private val TwoPi: Float = (2.0 * PI).toFloat()
  * @param tileMenuAnchors 磁贴操作菜单的锚点表，由本组件的磁贴格子写入、页面级的菜单层读取
  * @param onPermissionRequired 请求页面弹出「需要权限」弹窗（经典风格的「切换变体」失败时用）：
  *        参数是「重试」要执行的操作，返回 true 表示成功、弹窗会关闭
+ * @param onContentScrolledChange 当前层网格是否已滚动离开顶部（内容滑到层 Tab 下方）。
+ *        页面用它驱动创造模式层 Tab 的玻璃材质与阴影显隐，判定写法对齐 miuix demo 的 contentUnderTopBar
  */
 @Composable
 fun TileConfigGridPane(
@@ -199,6 +202,7 @@ fun TileConfigGridPane(
     tileMenuAnchors: MutableMap<String, GlassPopupAnchor>,
     iconBackdrop: Backdrop?,
     onPermissionRequired: (suspend () -> Boolean) -> Unit,
+    onContentScrolledChange: (Boolean) -> Unit = {},
 ) {
     // 普通模式没有「层」，只有一份网格，也不需要任何过渡
     if (!viewModel.isCreativeMode) {
@@ -211,6 +215,7 @@ fun TileConfigGridPane(
             tileMenuAnchors = tileMenuAnchors,
             iconBackdrop = iconBackdrop,
             onPermissionRequired = onPermissionRequired,
+            onContentScrolledChange = onContentScrolledChange,
         )
         return
     }
@@ -255,6 +260,7 @@ fun TileConfigGridPane(
             // 正在退场的那一层（层号 != 当前编辑层）走镜像；当前层拿实时数据
             layerNumber = layer,
             mirror = if (layer == viewModel.editingLayer) null else viewModel.creativeConfig.layer(layer),
+            onContentScrolledChange = onContentScrolledChange,
         )
     }
 }
@@ -280,6 +286,7 @@ private fun CreativeGridLayer(
     onPermissionRequired: (suspend () -> Boolean) -> Unit,
     layerNumber: Int = viewModel.editingLayer,
     mirror: CreativeLayer? = null,
+    onContentScrolledChange: (Boolean) -> Unit = {},
 ) {
     // 镜像层：只读渲染，所有交互与副作用关闭
     val isMirror = mirror != null
@@ -483,6 +490,16 @@ private fun CreativeGridLayer(
         fun itemKeyOf(item: Any): Any = if (item is String) item else headerKey
 
         val lazyGridState = rememberLazyGridState()
+        // 把「内容是否滑到层 Tab 下方」上报给页面（驱动层 Tab 的材质与阴影显隐）。
+        // 判定照抄 miuix demo 的 contentUnderTopBar：列表已能向上回滚，或正被过顶下拉回弹。
+        // 只有当前层上报，镜像层（切层淡出的旧层）不写，避免旧层的滚动状态覆盖新层。
+        if (!isMirror) {
+            LaunchedEffect(lazyGridState, scrollBehavior) {
+                snapshotFlow {
+                    lazyGridState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+                }.collect(onContentScrolledChange)
+            }
+        }
         val reorderableState = rememberReorderableLazyGridState(lazyGridState) { from, to ->
             // 镜像层不参与排序（没有拖拽句柄，理论上也到不了这里），兜底直接忽略
             if (isMirror) return@rememberReorderableLazyGridState
