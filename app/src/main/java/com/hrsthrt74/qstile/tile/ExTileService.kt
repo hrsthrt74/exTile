@@ -338,7 +338,10 @@ class ExTileService : TileService() {
                 // 会残留上一次的非默认图标，导致切回默认后不刷新；而显式 setIcon(null) 在
                 // 部分系统上 SystemUI 不回落默认图标，反而渲染灰色占位。故统一显式设置。
                 val tileIconRes = ConfigRepository.TileIcon.iconRes(
-                    ConfigRepository.getTileIcon(this@ExTileService)
+                    creative.resolveTileIcon(
+                        ConfigRepository.getTileIcons(this@ExTileService).forMode(creative.enabled),
+                        isExpanded = config.isExpanded,
+                    )
                 ) ?: R.drawable.ic_tile
                 tile.icon = Icon.createWithResource(this@ExTileService, tileIconRes)
 

@@ -63,8 +63,9 @@ class SettingsViewModel : ViewModel() {
     /** 自定义磁贴名 */
     var tileLabelCustom by mutableStateOf("")
 
-    /** 磁贴图标选项 */
-    var tileIcon by mutableIntStateOf(ConfigRepository.TileIcon.DEFAULT)
+    // 根据当前模式直接切换选择器的值，保留另一模式的选择。
+    private var tileIcons by mutableStateOf(ConfigRepository.GlobalTileIcons())
+    val tileIcon: Int get() = tileIcons.forMode(creativeModeEnabled)
 
     /** 自定义磁贴名输入（临时） */
     var customTileLabelInput by mutableStateOf("")
@@ -186,7 +187,7 @@ class SettingsViewModel : ViewModel() {
         customAppPackage = ConfigRepository.getLongPressCustomApp(context)
         tileLabelPreset = ConfigRepository.getTileLabelPreset(context)
         tileLabelCustom = ConfigRepository.getTileLabelCustom(context)
-        tileIcon = ConfigRepository.getTileIcon(context)
+        tileIcons = ConfigRepository.getTileIcons(context)
         wordlessModeSync = ConfigRepository.getWordlessModeSync(context)
         smartDeviceControlSync = ConfigRepository.getSmartDeviceControlSync(context)
         autoCollapseOnClose = ConfigRepository.getAutoCollapseOnClose(context)
@@ -554,10 +555,22 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
+    // 设置页会被 Pager 保留，同步编辑页的修改，避免返回后开关仍显示旧值。
+    suspend fun observeCreativeConfig(context: Context) {
+        ConfigRepository.getCreativeConfigFlow(context).collect { creativeConfig = it }
+    }
+
+    fun saveCustomLayerIcons(context: Context, enabled: Boolean) {
+        creativeConfig = creativeConfig.copy(customLayerIcons = enabled)
+        viewModelScope.launch { ConfigRepository.saveCustomLayerIcons(context, enabled) }
+    }
+
     fun saveTileIcon(context: Context, index: Int) {
-        tileIcon = index
+        // 写入前固定点击时的模式，避免快速切换后写错目标。
+        val creative = creativeModeEnabled
+        tileIcons = tileIcons.withPreset(creative, index)
         viewModelScope.launch {
-            ConfigRepository.saveTileIcon(context, index)
+            ConfigRepository.saveTileIcon(context, creative, index)
         }
     }
 

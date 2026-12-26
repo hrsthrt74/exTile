@@ -254,6 +254,7 @@ fun SettingsScreen() {
         awaitStartupFrames()
         // 首页也会预加载本页，系统磁贴按需读取，避免冷启动时请求 Root。
         viewModel.loadSettings(context)
+        viewModel.observeCreativeConfig(context)
     }
 
     if (!viewModel.settingsLoaded) return

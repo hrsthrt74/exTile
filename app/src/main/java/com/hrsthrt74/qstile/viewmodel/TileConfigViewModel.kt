@@ -49,6 +49,13 @@ class TileConfigViewModel : ViewModel() {
     var creativeConfig by mutableStateOf(CreativeConfig())
         private set
 
+    // 关闭分层设置时回退到创造模式自己的全局图标。
+    private var globalTileIcons by mutableStateOf(ConfigRepository.GlobalTileIcons())
+
+    // 网格与操作菜单共用当前状态，镜像层可显式传入旧层号。
+    fun previewTileIcon(layer: Int = editingLayer): Int =
+        creativeConfig.resolveTileIcon(globalTileIcons.forMode(creativeConfig.enabled), layer, config.isExpanded)
+
     /**
      * 编辑页当前 Tab 在编辑哪一层（1 基）。
      *
@@ -284,6 +291,9 @@ class TileConfigViewModel : ViewModel() {
      */
     fun startConfigObservation(context: Context) {
         viewModelScope.launch {
+            launch {
+                ConfigRepository.getTileIconsFlow(context).collect { globalTileIcons = it }
+            }
             combine(
                 ConfigRepository.getConfigFlow(context),
                 ConfigRepository.getCreativeConfigFlow(context),
@@ -653,6 +663,18 @@ class TileConfigViewModel : ViewModel() {
     }
 
     // ==================== 创造模式：层与开关 ====================
+
+    fun saveCustomLayerIcons(context: Context, enabled: Boolean) {
+        creativeConfig = creativeConfig.copy(customLayerIcons = enabled)
+        viewModelScope.launch { ConfigRepository.saveCustomLayerIcons(context, enabled) }
+    }
+
+    // 捕获弹窗所属层号，避免快速切层时写到另一层。
+    fun saveLayerIcon(context: Context, layer: Int, preset: Int) {
+        if (!isCreativeMode || layer != editingLayer) return
+        updateEditingLayerInMemory { it.copy(tileIcon = preset) }
+        viewModelScope.launch { ConfigRepository.saveCreativeLayerIcon(context, layer, preset) }
+    }
 
     /**
      * 就地替换「当前编辑层」的内存数据。

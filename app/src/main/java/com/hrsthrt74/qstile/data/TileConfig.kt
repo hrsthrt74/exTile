@@ -24,6 +24,8 @@ data class CreativeLayer(
     val tiles: List<String> = emptyList(),
     val showTileLabels: Boolean = true,
     val showDeviceCenter: Boolean = false,
+    // 关闭分层图标时仍保留本层选择。
+    val tileIcon: Int = ConfigRepository.TileIcon.DEFAULT,
 )
 
 /**
@@ -43,7 +45,16 @@ data class CreativeConfig(
     val layers: List<CreativeLayer> = List(CREATIVE_LAYER_COUNT) { CreativeLayer() },
     /** 收起控制中心后的唯一目标层，0 表示保持当前层。单个层号保证两层不会同时选中。 */
     val closeLayer: Int = 0,
+    val customLayerIcons: Boolean = false,
 ) {
+    // 系统读取生效层，编辑页可预览尚未切换到的层。
+    fun resolveTileIcon(global: Int, layerNumber: Int = activeLayer, isExpanded: Boolean = false): Int {
+        val icons = ConfigRepository.TileIcon
+        // 只有自定义每层图标时才读取层号，共用图标不随切层变化。
+        if (enabled) return if (customLayerIcons) layer(layerNumber).tileIcon else icons.creativePreset(global)
+        return icons.resolveDirection(icons.normalPreset(global), isExpanded)
+    }
+
     /**
      * 取指定层（1 基）的配置，越界时收敛到合法范围，避免脏数据导致崩溃。
      * @param index1Based 层号，1 或 2

@@ -1,5 +1,7 @@
 package com.hrsthrt74.qstile.ui.screens.settings
 
+import android.widget.Toast
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,10 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.ConfigRepository
@@ -21,6 +21,7 @@ import com.hrsthrt74.qstile.ui.components.ExpandableSettingsCard
 import com.hrsthrt74.qstile.ui.components.PreferenceLeadingIcon
 import com.hrsthrt74.qstile.ui.components.PreferenceLeadingPlaceholder
 import com.hrsthrt74.qstile.ui.components.SheetState
+import com.hrsthrt74.qstile.ui.components.TileIconPreference
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.SettingsViewModel
 import com.microsoft.clarity.modifiers.clarityMask
@@ -183,29 +184,35 @@ fun GeneralCategoryCard(
             insideMargin = PaddingValues(start = 20.dp, top = 12.dp)
         )
 
-        // ===== 磁贴图标：设置 QS 面板中 exTile 磁贴显示的图标 =====
-        // 每项带 icon：弹窗里逐项展示对应图标（默认项用 ic_tile，其余用 tile_icon_* 资源）
-        // 图标资源仍来自 ConfigRepository.TileIcon(单一数据源);文案仅首项「默认」随语言,
-        // 其余为图标英文名(Add/AddCircle/...)无需翻译
-        val tileIconTexts = listOf(stringResource(R.string.settings_tile_icon_default)) +
-            ConfigRepository.TileIcon.labels.drop(1)
-        // 图标资源均为 vector drawable，可转 ImageVector 供玻璃弹窗项使用；
-        // 经典风格下 AppStyleSpinnerPreference 会用 DropdownItem 的 composable icon 槽渲染。
-        val tileIconVectors = tileIconTexts.indices.map { index ->
-            ImageVector.vectorResource(ConfigRepository.TileIcon.iconRes(index) ?: R.drawable.ic_tile)
-        }
-        AppStyleSpinnerPreference(
+        // 创造模式下可在编辑页为每一层覆盖全局图标。
+        val icons = ConfigRepository.TileIcon
+        val creative = viewModel.creativeModeEnabled
+        TileIconPreference(
             title = stringResource(R.string.settings_tile_icon_title),
-            items = tileIconTexts,
-            icons = tileIconVectors,
+            options = if (creative) icons.layerOptions else icons.normalOptions,
+            // 退出创造模式后，即使保留了分层偏好，也要允许修改全局图标。
+            enabled = !creative || !viewModel.creativeConfig.customLayerIcons,
             selectedIndex = viewModel.tileIcon,
-            glassStyle = glassStyle,
             backdrop = backdrop,
             onSelectedIndexChange = { index ->
                 viewModel.saveTileIcon(context, index)
             },
             startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Copy) }
         )
+        if (viewModel.creativeModeEnabled) {
+            SwitchPreference(
+                title = stringResource(R.string.creative_custom_layer_icons),
+                checked = viewModel.creativeConfig.customLayerIcons,
+                onCheckedChange = { viewModel.saveCustomLayerIcons(context, it) },
+                startAction = { PreferenceLeadingPlaceholder() },
+                endActions = {
+                    val hint = stringResource(R.string.creative_layer_icon_hint)
+                    PreferenceInfoButton(hint) {
+                        Toast.makeText(context, hint, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+        }
 
         // ===== 磁贴名：设置 QS 面板中 exTile 磁贴显示的标签 =====
         val tileLabelOptions = tileLabelPresetLabels.map { stringResource(it) }

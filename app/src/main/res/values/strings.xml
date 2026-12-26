@@ -147,7 +147,11 @@
     <string name="settings_auto_collapse_summary">Collapse automatically when the control center closes</string>
     <string name="settings_section_custom">exTile tile</string>
     <string name="settings_tile_icon_title">Icon</string>
+    <string name="creative_custom_layer_icons">Customize icons for each layer</string>
+    <string name="creative_layer_icon">Layer icon</string>
+    <string name="creative_layer_icon_hint">Please change this setting on the Edit page</string>
     <string name="settings_tile_icon_default">Default</string>
+    <string name="settings_tile_icon_linked">[Linked] %1$s</string>
     <string name="settings_tile_label_title">Display name</string>
     <string name="settings_display_label_title">Custom</string>
     <string name="settings_not_set">Not set</string>

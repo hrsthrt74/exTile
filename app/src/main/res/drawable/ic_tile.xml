@@ -1,9 +1,13 @@
+<!-- 默认磁贴图标取自 miuix CallOutMenu（Regular），居中后可见高度约 17dp。 -->
+<!-- Copyright 2026, compose-miuix-ui contributors | SPDX-License-Identifier: Apache-2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,5.83L15.17,9l1.41,-1.41L12,3 7.41,7.59 8.83,9 12,5.83zM12,18.17L8.83,15l-1.41,1.41L12,21l4.59,-4.59L15.17,15 12,18.17z" />
+    android:viewportWidth="1019.2941"
+    android:viewportHeight="1019.2941">
+    <group android:translateX="224.64705" android:translateY="-155.35295">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M327,1003L486,844Q498,832 498.5,821.5Q499,811 489,801L468,780Q459,771 448.5,771.5Q438,772 428,782L299,910Q289,919 284,918.5Q279,918 271,910L151,791Q135,773 123.5,771.5Q112,770 98,784L80,802Q70,812 71.5,822.5Q73,833 84,844L243,1003Q266,1026 285,1026Q304,1026 327,1003ZM80,528L98,546Q112,560 123.5,558.5Q135,557 151,539L271,420Q279,412 284,411.5Q289,411 299,420L428,548Q438,558 448.5,558.5Q459,559 468,550L489,529Q499,519 498.5,508.5Q498,498 486,486L327,327Q304,304 285,304Q266,304 243,327L84,486Q73,497 71.5,507.5Q70,518 80,528Z" />
+    </group>
 </vector>

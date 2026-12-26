@@ -1,24 +1,15 @@
 package com.hrsthrt74.qstile.ui.screens.settings
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.ExTileApplication
@@ -32,7 +23,6 @@ import com.hrsthrt74.qstile.ui.components.DialogState
 import com.hrsthrt74.qstile.ui.components.ExpandableSettingsCard
 import com.hrsthrt74.qstile.ui.components.PreferenceLeadingIcon
 import com.hrsthrt74.qstile.ui.components.SheetState
-import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.navigation.LocalAppNavigator
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.SettingsViewModel
@@ -43,7 +33,6 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AiWriting
-import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Maintenance
 import top.yukonga.miuix.kmp.icon.symbol.MoreSettings
 import top.yukonga.miuix.kmp.icon.symbol.PasteEditPoint
@@ -52,8 +41,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Start
 import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 高级分类卡片：创造模式 / 从系统导入磁贴 / 允许匿名统计 / 重新运行引导 / 调试工具。
@@ -89,7 +76,6 @@ fun AdvancedCategoryCard(
     onPermissionRequired: (suspend () -> Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     // 应用内导航器：.current 只能在 @Composable 上下文读取，
     // 入口在 onClick 普通 lambda 里，故先取出供闭包捕获
     val appNavigator = LocalAppNavigator.current
@@ -220,37 +206,9 @@ fun AdvancedCategoryCard(
                 }
             },
             startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.AiWriting) },
-            // 开关右侧的 Info：随时查看「创造模式」说明（首次开启时是自动弹，之后只剩这个入口）
             endActions = {
-                // 独立的小圆形点击区：外层 Preference 整行可点（切换开关），
-                // 这层 clickable 会先消费掉按下/抬起，不会连带把开关切掉。
-                // 30dp 热区：紧挨开关也不显挤（试过 36dp，行尾视觉过重，又改回来了）；
-                // 圆形 clip 只是为了点击热区规整（indication 已关，看不到圆形反馈）
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            // indication = null：与编辑页标题行的 Info 一致，不做涟漪/压暗
-                            indication = null
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            creativeIntroSheetState.show()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    SymbolIcon(
-                        symbol = MiuixIcons.Symbol.Info,
-                        contentDescription = stringResource(R.string.creative_intro_info_desc),
-                        // Demibold：符号图标是字体轮廓，Regular 在这个尺寸下笔画偏细、
-                        // 放在开关旁边容易被当成装饰而不是可点按钮
-                        weight = SymbolWeights.Demibold,
-                        // 行尾动作的常规弱化色（与 ForwardArrowIcon 同色档）
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        // 图标尺寸保持 20dp（与热区一起回到改动前的大小，只留字重变化）
-                        modifier = Modifier.size(20.dp)
-                    )
+                PreferenceInfoButton(stringResource(R.string.creative_intro_info_desc)) {
+                    creativeIntroSheetState.show()
                 }
             }
         )

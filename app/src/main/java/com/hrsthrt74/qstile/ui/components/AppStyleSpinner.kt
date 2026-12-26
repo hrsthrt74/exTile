@@ -76,6 +76,7 @@ fun AppStyleSpinnerPreference(
     modifier: Modifier = Modifier,
     startAction: (@Composable () -> Unit)? = null,
     summary: String? = null,
+    enabled: Boolean = true,
 ) {
     if (!glassStyle) {
         // 经典风格：还原为原版 Spinner，图标用 DropdownItem 的 composable icon 槽
@@ -95,6 +96,7 @@ fun AppStyleSpinnerPreference(
             )
         }
         WindowSpinnerPreference(
+            enabled = enabled,
             items = dropdownItems,
             selectedIndex = selectedIndex,
             title = title,
@@ -115,7 +117,8 @@ fun AppStyleSpinnerPreference(
     val mounted = remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
-    val actualEnabled = items.isNotEmpty()
+    // 禁用时同步收起已打开的玻璃弹窗。
+    val actualEnabled = enabled && items.isNotEmpty()
     val currentOnSelected by rememberUpdatedState(onSelectedIndexChange)
     val setExpanded: (Boolean) -> Unit = remember {
         { next ->

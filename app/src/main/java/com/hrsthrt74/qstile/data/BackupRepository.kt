@@ -100,6 +100,8 @@ object BackupRepository {
     private const val KEY_CREATIVE_ENABLED = "enabled"
     private const val KEY_CREATIVE_ACTIVE_LAYER = "activeLayer"
     private const val KEY_CREATIVE_CLOSE_LAYER = "closeLayer"
+    private const val KEY_CUSTOM_LAYER_ICONS = "customLayerIcons"
+    private const val KEY_LAYER_ICON = "tileIcon"
     private const val KEY_CREATIVE_LAYERS = "layers"
 
     private const val KEY_LAYER_TILES = "tiles"
@@ -196,12 +198,14 @@ object BackupRepository {
                 put(KEY_LAYER_TILES, JSONArray(value.tiles))
                 put(KEY_LAYER_SHOW_LABELS, value.showTileLabels)
                 put(KEY_LAYER_SHOW_DEVICE_CENTER, value.showDeviceCenter)
+                put(KEY_LAYER_ICON, value.tileIcon)
             })
         }
         return JSONObject().apply {
             put(KEY_CREATIVE_ENABLED, creative.enabled)
             put(KEY_CREATIVE_ACTIVE_LAYER, creative.activeLayer)
             put(KEY_CREATIVE_CLOSE_LAYER, creative.closeLayer)
+            put(KEY_CUSTOM_LAYER_ICONS, creative.customLayerIcons)
             put(KEY_CREATIVE_LAYERS, layers)
         }
     }
@@ -221,12 +225,15 @@ object BackupRepository {
                 tiles = layerJson?.optJSONArray(KEY_LAYER_TILES)?.let(::parseStringList)
                     ?: emptyList(),
                 showTileLabels = layerJson?.optBoolean(KEY_LAYER_SHOW_LABELS, true) ?: true,
+                tileIcon = ConfigRepository.TileIcon.validatedLayer(layerJson?.optInt(KEY_LAYER_ICON, 0) ?: 0),
                 showDeviceCenter = layerJson?.optBoolean(KEY_LAYER_SHOW_DEVICE_CENTER, false)
                     ?: false
             )
         }
         return CreativeConfig(
             enabled = obj.optBoolean(KEY_CREATIVE_ENABLED, false),
+            // 旧备份沿用全局图标。
+            customLayerIcons = obj.optBoolean(KEY_CUSTOM_LAYER_ICONS, false),
             // 旧备份没有指定目标层，恢复时默认两个开关都关闭。
             closeLayer = obj.optInt(KEY_CREATIVE_CLOSE_LAYER, 0).takeIf { it in 1..CREATIVE_LAYER_COUNT } ?: 0,
             activeLayer = obj.optInt(KEY_CREATIVE_ACTIVE_LAYER, 1)

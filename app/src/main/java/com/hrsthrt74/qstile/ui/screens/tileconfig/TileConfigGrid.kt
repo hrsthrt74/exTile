@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -80,6 +81,7 @@ import com.hrsthrt74.qstile.ui.LocalNavPageAction
 import com.hrsthrt74.qstile.ui.components.SymbolIcon
 import com.hrsthrt74.qstile.ui.components.TileGridCell
 import com.hrsthrt74.qstile.ui.components.rememberTileIcon
+import com.hrsthrt74.qstile.ui.components.TileIconPreference
 import com.hrsthrt74.qstile.ui.contentBottomPadding
 import com.hrsthrt74.qstile.ui.theme.LocalThemeSettings
 import com.hrsthrt74.qstile.viewmodel.TileConfigViewModel
@@ -92,6 +94,8 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.PlainTooltip
 import top.yukonga.miuix.kmp.basic.RichTooltip
@@ -193,6 +197,7 @@ fun TileConfigGridPane(
     onAddTileClick: () -> Unit,
     scrollBehavior: ScrollBehavior,
     tileMenuAnchors: MutableMap<String, GlassPopupAnchor>,
+    iconBackdrop: Backdrop?,
     onPermissionRequired: (suspend () -> Boolean) -> Unit,
 ) {
     // 普通模式没有「层」，只有一份网格，也不需要任何过渡
@@ -204,6 +209,7 @@ fun TileConfigGridPane(
             onAddTileClick = onAddTileClick,
             scrollBehavior = scrollBehavior,
             tileMenuAnchors = tileMenuAnchors,
+            iconBackdrop = iconBackdrop,
             onPermissionRequired = onPermissionRequired,
         )
         return
@@ -244,6 +250,7 @@ fun TileConfigGridPane(
             onAddTileClick = onAddTileClick,
             scrollBehavior = scrollBehavior,
             tileMenuAnchors = tileMenuAnchors,
+            iconBackdrop = iconBackdrop,
             onPermissionRequired = onPermissionRequired,
             // 正在退场的那一层（层号 != 当前编辑层）走镜像；当前层拿实时数据
             layerNumber = layer,
@@ -269,12 +276,15 @@ private fun CreativeGridLayer(
     onAddTileClick: () -> Unit,
     scrollBehavior: ScrollBehavior,
     tileMenuAnchors: MutableMap<String, GlassPopupAnchor>,
+    iconBackdrop: Backdrop?,
     onPermissionRequired: (suspend () -> Boolean) -> Unit,
     layerNumber: Int = viewModel.editingLayer,
     mirror: CreativeLayer? = null,
 ) {
     // 镜像层：只读渲染，所有交互与副作用关闭
     val isMirror = mirror != null
+    // 淡出层和当前层分别按自己的层号预览。
+    val exTilePreset = viewModel.previewTileIcon(layerNumber)
 
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -577,7 +587,7 @@ private fun CreativeGridLayer(
                         // 注意：这里与菜单标题行的图标是**两次独立调用**，不要提取成变量共用。
                         // 第三方磁贴的图标来自 Resources 缓存，共用会让两处拿到同一份位图/纹理，
                         // 在玻璃菜单的离屏模糊层里就会出现纹理残影（磁贴位置残留一个小图标）。
-                        icon = rememberTileIcon(tile),
+                        icon = rememberTileIcon(tile, exTilePreset),
                         title = displayName,
                         subtitle = customNames?.second ?: tile,
                         onClick = {
@@ -695,7 +705,7 @@ private fun CreativeGridLayer(
                                 tileName = displayName,
                                 // 经典分支不消费图标与 anchor，这两个只为满足签名；
                                 // 组合条件已限定「当前选中的那个磁贴」，所以只会算一次
-                                tileIcon = rememberTileIcon(tile),
+                                tileIcon = rememberTileIcon(tile, exTilePreset),
                                 iconTint = MiuixTheme.colorScheme.primary,
                                 isGlassStyle = false,
                                 canMoveTop = gridTiles.indexOf(tile) > 0,
@@ -987,6 +997,32 @@ private fun CreativeGridLayer(
                             if (!isMirror) viewModel.saveCreativeShowDeviceCenter(context, it)
                         },
                     )
+                }
+
+                // 开关对两层同时生效，下面的选择器只修改当前层。
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                        Column {
+                            val custom = viewModel.creativeConfig.customLayerIcons
+                            SwitchPreference(
+                                title = stringResource(R.string.creative_custom_layer_icons),
+                                checked = custom,
+                                onCheckedChange = {
+                                    if (!isMirror) viewModel.saveCustomLayerIcons(context, it)
+                                },
+                            )
+                            AnimatedVisibility(visible = custom) {
+                                TileIconPreference(
+                                    title = stringResource(R.string.creative_layer_icon),
+                                    selectedIndex = (mirror ?: viewModel.editingLayerConfig).tileIcon,
+                                    backdrop = iconBackdrop,
+                                    onSelectedIndexChange = {
+                                        if (!isMirror) viewModel.saveLayerIcon(context, layerNumber, it)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // 列表最底部的一行小字：再次强调当前是「切层」而不是普通展开 / 收起。

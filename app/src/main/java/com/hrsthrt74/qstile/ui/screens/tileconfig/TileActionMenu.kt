@@ -193,7 +193,7 @@ fun TileConfigTileActionMenu(
             backdrop = backdrop,
             tileName = displayName,
             // 与网格里的格子各自持一份独立位图（见 TileGridCell.rememberTileIcon 的注释）
-            tileIcon = rememberTileIcon(selectedTile),
+            tileIcon = rememberTileIcon(selectedTile, viewModel.previewTileIcon()),
             // 与网格一致：「移动网络」在关闭动态取色时保留品牌绿
             iconTint = if (selectedTile == "cell" && !isDynamicColor) Color(0xFF1FCD39)
                        else MiuixTheme.colorScheme.primary,

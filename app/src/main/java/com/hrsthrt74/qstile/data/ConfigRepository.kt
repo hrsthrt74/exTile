@@ -28,7 +28,10 @@ object ConfigRepository {
     private val LONG_PRESS_CUSTOM_APP = stringPreferencesKey("long_press_custom_app")
     private val TILE_LABEL_PRESET = intPreferencesKey("tile_label_preset")
     private val TILE_LABEL_CUSTOM = stringPreferencesKey("tile_label_custom")
-    private val TILE_ICON = intPreferencesKey("tile_icon")
+    // 原共用键只用于兼容旧配置。两个模式各自首次修改前都能读取升级前的值。
+    private val LEGACY_TILE_ICON = intPreferencesKey("tile_icon")
+    private val NORMAL_TILE_ICON = intPreferencesKey("normal_tile_icon")
+    private val CREATIVE_TILE_ICON = intPreferencesKey("creative_tile_icon")
     private val WORDLESS_MODE_SYNC = booleanPreferencesKey("wordless_mode_sync")
     private val SMART_DEVICE_CONTROL_SYNC = booleanPreferencesKey("smart_device_control_sync")
     private val OOBE_COMPLETED = booleanPreferencesKey("oobe_completed")
@@ -79,6 +82,8 @@ object ConfigRepository {
     /** 当前生效层 key（1 基，非法值读取时收敛到 1..CREATIVE_LAYER_COUNT） */
     private val CREATIVE_MODE_ACTIVE_LAYER = intPreferencesKey("creative_mode_active_layer")
     private val CREATIVE_CLOSE_LAYER = intPreferencesKey("creative_close_layer")
+    private val CUSTOM_LAYER_ICONS = booleanPreferencesKey("creative_custom_layer_icons")
+    private fun layerIconKey(layer: Int) = intPreferencesKey("creative_layer_${layer}_icon")
 
     /** 层 1 / 层 2 的完整磁贴列表（逗号拼接，含固定磁贴与 edit） */
     private val CREATIVE_LAYER1_TILES = stringPreferencesKey("creative_layer1_tiles")
@@ -347,13 +352,63 @@ object ConfigRepository {
         const val ADD_CIRCLE = 2   // AddCircle
         const val ALL = 3          // All
         const val GRID_VIEW = 4    // GridView
-        const val EXPAND_MORE = 5  // ExpandMore
+        const val EXPAND_MORE = 5  // 旧版 ExpandMore 的编号，保留给 ExpandMore1
 
-        /** 合法的取值范围，用于数据校验 */
-        const val MAX = EXPAND_MORE
+        // 仅在末尾追加，保留旧版本的预设编号。
+        const val COLLAPSE_UP = 6
+        const val COLLAPSE_DOWN = 7
+        const val JUMP_UP = 8
+        const val JUMP_DOWN = 9
+        const val LINKED_COLLAPSE = 10
+        const val LINKED_JUMP = 11
+        const val EXPAND_LESS = 12
+        const val LINKED_EXPAND = 13
+        const val MAX = LINKED_EXPAND
 
-        /** 预设选项对应的显示文案（与 SettingsScreen 下拉项顺序一致） */
-        val labels = listOf("默认", "Add", "AddCircle", "All", "GridView", "ExpandMore")
+        // 固定项和联动项的编号不再连续，不能按数值大小判定类型。
+        fun isLinked(preset: Int) = preset == LINKED_EXPAND ||
+            preset == LINKED_COLLAPSE || preset == LINKED_JUMP
+
+        // 普通模式只展示每组的联动项，保留原编号用于读写已有配置。
+        fun normalPreset(preset: Int): Int = when (preset) {
+            EXPAND_MORE, EXPAND_LESS -> LINKED_EXPAND
+            COLLAPSE_UP, COLLAPSE_DOWN -> LINKED_COLLAPSE
+            JUMP_UP, JUMP_DOWN -> LINKED_JUMP
+            else -> preset
+        }
+
+        // 展示顺序与存储编号解耦：普通模式原第六项就地升级，分层仍能选固定的两个方向。
+        val layerOptions = (DEFAULT..EXPAND_MORE).toList() + EXPAND_LESS + (COLLAPSE_UP..JUMP_DOWN)
+        val normalOptions = layerOptions.map(::normalPreset).distinct()
+
+        // 创造模式只展示固定图标。沿用联动项的预览方向，不改写普通模式的选择。
+        fun creativePreset(preset: Int): Int = resolveDirection(preset, expanded = false)
+
+        // 旧选择按各自模式的可选项转换，界面与持久化使用同一规则。
+        fun forMode(creativeMode: Boolean, preset: Int): Int {
+            val valid = validated(preset)
+            return if (creativeMode) creativePreset(valid) else normalPreset(valid)
+        }
+
+        fun validated(value: Int): Int = value.takeIf { it in DEFAULT..MAX } ?: DEFAULT
+
+        // 分层图标只接受固定方向，避免从备份导入全局专用的联动项。
+        fun validatedLayer(value: Int): Int = value.takeIf { it in layerOptions } ?: DEFAULT
+
+        // 联动项的前缀由界面按当前语言添加。
+        val labels = listOf(
+            "默认", "Add", "AddCircle", "All", "GridView", "ExpandMore1",
+            "CollapseList ↑", "CollapseList ↓", "JumpNext ↑", "JumpNext ↓",
+            "CollapseList", "JumpNext", "ExpandLess", "ExpandMore",
+        )
+
+        // 箭头提示下一步可执行的动作，列表预览默认展示收起时的方向。
+        fun resolveDirection(preset: Int, expanded: Boolean): Int = when (preset) {
+            LINKED_EXPAND -> if (expanded) EXPAND_LESS else EXPAND_MORE
+            LINKED_COLLAPSE -> if (expanded) COLLAPSE_UP else COLLAPSE_DOWN
+            LINKED_JUMP -> if (expanded) JUMP_UP else JUMP_DOWN
+            else -> preset
+        }
 
         /**
          * 根据预设选项返回对应的 drawable 资源 id。
@@ -361,13 +416,18 @@ object ConfigRepository {
          * @param preset 预设选项，见 [TileIcon]
          * @return drawable 资源 id；DEFAULT 或非法值时返回 null（表示回落 manifest 默认图标）
          */
-        fun iconRes(preset: Int): Int? = when (preset) {
+        fun iconRes(preset: Int): Int? = when (resolveDirection(preset, expanded = false)) {
             DEFAULT -> null
             ADD -> R.drawable.tile_icon_add
             ADD_CIRCLE -> R.drawable.tile_icon_add_circle
             ALL -> R.drawable.tile_icon_all
             GRID_VIEW -> R.drawable.tile_icon_grid_view
             EXPAND_MORE -> R.drawable.tile_icon_expand_more
+            EXPAND_LESS -> R.drawable.tile_icon_expand_less
+            COLLAPSE_UP -> R.drawable.tile_icon_collapse_up
+            COLLAPSE_DOWN -> R.drawable.tile_icon_collapse_down
+            JUMP_UP -> R.drawable.tile_icon_jump_up
+            JUMP_DOWN -> R.drawable.tile_icon_jump_down
             else -> null
         }
     }
@@ -418,28 +478,38 @@ object ConfigRepository {
         }
     }
 
-    /**
-     * 获取 exTile 磁贴图标的预设选项（int 值）
-     * @param context Context
-     * @return 预设选项，见 [TileIcon]
-     */
-    suspend fun getTileIcon(context: Context): Int {
-        return context.dataStore.data.map { preferences ->
-            val value = preferences[TILE_ICON] ?: TileIcon.DEFAULT
-            // 校验取值范围，防止旧版本残留数据导致索引越界
-            if (value in 0..TileIcon.MAX) value else TileIcon.DEFAULT
-        }.first()
+    // 同时持有两个模式的全局图标，切换模式时无需等待另一次异步读取。
+    data class GlobalTileIcons(
+        val normal: Int = TileIcon.DEFAULT,
+        val creative: Int = TileIcon.DEFAULT,
+    ) {
+        fun forMode(creativeMode: Boolean): Int = if (creativeMode) creative else normal
+
+        fun withPreset(creativeMode: Boolean, preset: Int): GlobalTileIcons {
+            val value = TileIcon.forMode(creativeMode, preset)
+            return if (creativeMode) copy(creative = value) else copy(normal = value)
+        }
     }
 
-    /**
-     * 保存 exTile 磁贴图标的预设选项
-     * @param context Context
-     * @param preset 预设选项，见 [TileIcon]
-     */
-    suspend fun saveTileIcon(context: Context, preset: Int) {
-        context.dataStore.edit { preferences ->
-            preferences[TILE_ICON] = preset
-        }
+    internal fun readTileIcons(preferences: Preferences): GlobalTileIcons {
+        val legacy = preferences[LEGACY_TILE_ICON] ?: TileIcon.DEFAULT
+        return GlobalTileIcons(
+            normal = TileIcon.forMode(false, preferences[NORMAL_TILE_ICON] ?: legacy),
+            creative = TileIcon.forMode(true, preferences[CREATIVE_TILE_ICON] ?: legacy),
+        )
+    }
+
+    internal fun writeTileIcon(preferences: MutablePreferences, creativeMode: Boolean, preset: Int) {
+        val key = if (creativeMode) CREATIVE_TILE_ICON else NORMAL_TILE_ICON
+        preferences[key] = TileIcon.forMode(creativeMode, preset)
+    }
+
+    suspend fun getTileIcons(context: Context): GlobalTileIcons = getTileIconsFlow(context).first()
+
+    fun getTileIconsFlow(context: Context): Flow<GlobalTileIcons> = context.dataStore.data.map(::readTileIcons)
+
+    suspend fun saveTileIcon(context: Context, creativeMode: Boolean, preset: Int) {
+        context.dataStore.edit { writeTileIcon(it, creativeMode, preset) }
     }
 
     /**
@@ -795,6 +865,7 @@ object ConfigRepository {
         return context.dataStore.data.map { preferences ->
             CreativeConfig(
                 closeLayer = preferences[CREATIVE_CLOSE_LAYER]?.takeIf { it in 1..CREATIVE_LAYER_COUNT } ?: 0,
+                customLayerIcons = preferences[CUSTOM_LAYER_ICONS] ?: false,
                 enabled = preferences[CREATIVE_MODE_ENABLED] ?: false,
                 // 旧版本/脏数据可能留下越界层号，统一收敛
                 activeLayer = (preferences[CREATIVE_MODE_ACTIVE_LAYER] ?: 1)
@@ -804,11 +875,13 @@ object ConfigRepository {
                         tiles = parseTileList(preferences[CREATIVE_LAYER1_TILES]),
                         showTileLabels = preferences[CREATIVE_LAYER1_SHOW_LABEL] ?: true,
                         showDeviceCenter = preferences[CREATIVE_LAYER1_DEVICE_CENTER] ?: false,
+                        tileIcon = TileIcon.validatedLayer(preferences[layerIconKey(1)] ?: TileIcon.DEFAULT),
                     ),
                     CreativeLayer(
                         tiles = parseTileList(preferences[CREATIVE_LAYER2_TILES]),
                         showTileLabels = preferences[CREATIVE_LAYER2_SHOW_LABEL] ?: true,
                         showDeviceCenter = preferences[CREATIVE_LAYER2_DEVICE_CENTER] ?: false,
+                        tileIcon = TileIcon.validatedLayer(preferences[layerIconKey(2)] ?: TileIcon.DEFAULT),
                     ),
                 ),
             )
@@ -818,6 +891,16 @@ object ConfigRepository {
     /** 一次性读取创造模式配置 */
     suspend fun getCreativeConfig(context: Context): CreativeConfig {
         return getCreativeConfigFlow(context).first()
+    }
+
+    // 两个页面共用开关，独立写入时不覆盖磁贴顺序或其他层。
+    suspend fun saveCustomLayerIcons(context: Context, enabled: Boolean) {
+        context.dataStore.edit { it[CUSTOM_LAYER_ICONS] = enabled }
+    }
+
+    suspend fun saveCreativeLayerIcon(context: Context, layer: Int, preset: Int) {
+        require(layer in 1..CREATIVE_LAYER_COUNT)
+        context.dataStore.edit { it[layerIconKey(layer)] = TileIcon.validatedLayer(preset) }
     }
 
     /** 逗号分隔字符串 → 磁贴列表（空条目直接丢弃） */
@@ -936,6 +1019,7 @@ object ConfigRepository {
             preferences[tilesKeyOf(layer)] = value.tiles.joinToString(",")
             preferences[showLabelKeyOf(layer)] = value.showTileLabels
             preferences[deviceCenterKeyOf(layer)] = value.showDeviceCenter
+            preferences[layerIconKey(layer)] = TileIcon.validatedLayer(value.tileIcon)
         }
     }
 
@@ -952,11 +1036,13 @@ object ConfigRepository {
         context.dataStore.edit { preferences ->
             preferences[CREATIVE_MODE_ENABLED] = config.enabled
             writeCreativeLayerSelection(preferences, config)
+            preferences[CUSTOM_LAYER_ICONS] = config.customLayerIcons
             for (layer in 1..CREATIVE_LAYER_COUNT) {
                 val value = config.layer(layer)
                 preferences[tilesKeyOf(layer)] = value.tiles.joinToString(",")
                 preferences[showLabelKeyOf(layer)] = value.showTileLabels
                 preferences[deviceCenterKeyOf(layer)] = value.showDeviceCenter
+                preferences[layerIconKey(layer)] = TileIcon.validatedLayer(value.tileIcon)
             }
         }
     }

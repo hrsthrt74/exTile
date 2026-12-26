@@ -1,0 +1,11 @@
+<!-- miuix CollapseList（Regular）垂直翻转，供系统磁贴直接加载。 -->
+<!-- Copyright 2026, compose-miuix-ui contributors | SPDX-License-Identifier: Apache-2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1020"
+    android:viewportHeight="1020">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M166,338L188,316Q203,301 220,301Q237,301 252,316L493,559Q501,567 510,567Q519,567 527,559L768,316Q783,301 800,300.5Q817,300 832,315L854,337Q870,352 869.5,369Q869,386 854,401L585,670Q562,693 551.5,702Q541,711 531,714Q510,720 489,714Q479,711 468.5,702Q458,693 435,670L166,402Q151,387 151,370Q151,353 166,338Z" />
+</vector>

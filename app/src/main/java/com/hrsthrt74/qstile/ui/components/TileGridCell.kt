@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.hrsthrt74.qstile.R
 import com.hrsthrt74.qstile.data.CustomTileUtils
+import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.TileCatalog
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -285,8 +286,12 @@ internal fun Drawable.toTileIconBitmap(): Bitmap {
  * @param tile 磁贴 value（如 `wifi`、`custom(包名/类名)`）
  */
 @Composable
-fun rememberTileIcon(tile: String): Painter {
+fun rememberTileIcon(tile: String, exTilePreset: Int? = null): Painter {
     val context = LocalContext.current
+    // 仅当前应用变体使用编辑中的预设，另一变体仍按第三方服务处理。
+    if (exTilePreset != null && CustomTileUtils.isExTileSpec(tile)) {
+        return painterResource(ConfigRepository.TileIcon.iconRes(exTilePreset) ?: R.drawable.ic_tile)
+    }
     // 内置磁贴：静态清单直查
     TileCatalog.iconRes(tile)?.let { return painterResource(it) }
     // custom 磁贴：getCustomTileIcon 内部已保证非空（blank 兜底）；其他未知磁贴值直接用 blank 占位

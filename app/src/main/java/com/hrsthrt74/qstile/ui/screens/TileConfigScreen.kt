@@ -251,6 +251,7 @@ fun TileConfigScreen() {
                 onAddTileClick = { addSheetState.show() },
                 scrollBehavior = scrollBehavior,
                 tileMenuAnchors = tileMenuAnchors,
+                iconBackdrop = pageBackdrop,
                 onPermissionRequired = permissionRequiredState::show,
             )
         }
