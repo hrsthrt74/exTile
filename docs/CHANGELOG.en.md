@@ -12,6 +12,34 @@ When releasing, add a new section at the TOP of this file:
 - `###` headings inside a section are sub-headings and do not split sections.
 -->
 
+## 1.1.1 (2026-12-27)
+
+The exTile tile icon can now change as the layout expands or collapses. Creative mode also supports a separate icon for each layer. This update refines glass effects across several screens and fixes issues with root access.
+
+### ✨ New features
+
+- **Linked tile icons**
+  - Three new icon pairs automatically reverse the arrow direction when the layout expands or collapses.
+  - Choose a pair in Settings → General → Icon.
+- **Custom icons for each layer in Creative mode**
+  - Turn on “Customize icons for each layer” in Settings → General, then choose an icon for each layer on the Edit screen.
+  - Standard mode and Creative mode save their icon settings separately.
+  - You can back up and restore per-layer icons. Older backups still work.
+- Refreshed the default exTile tile icon.
+- Added a Contributors page under Settings → About. Thank you to everyone who has contributed to exTile!
+
+### 🛠 Improvements
+
+- Refined glass effects and scrolling behavior in the Add tiles panel and the Creative mode layer switcher.
+- The app no longer requests root access on startup or when the layout automatically collapses in the background.
+- Improved how the app retries permission requests and reads and writes the system tile configuration.
+
+### 🐛 Bug fixes
+
+- Fixed an issue where the “Permission required” dialog could appear even after root access had been granted. ([#2](https://github.com/hrsthrt74/exTile/pull/2), thanks to [@ChenXiaoming233](https://github.com/ChenXiaoming233))
+- Fixed an issue where a retry could continue after the permission dialog was dismissed.
+- Fixed incorrect backgrounds on some glass controls in the Add tiles panel.
+
 ## 1.1.0 (2026-12-18)
 
 This is a major update. The entire app now uses the OS4 glass style, with improvements to many everyday interactions. The redesigned usage stats show a clearer total and a heatmap. The new Creative mode lets you fully customize two tile layouts and switch between them.
