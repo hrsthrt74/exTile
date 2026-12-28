@@ -79,6 +79,14 @@ class SettingsViewModel : ViewModel() {
     /** 自动收起 */
     var autoCollapseOnClose by mutableStateOf(false)
 
+    // 拖动时只更新预览，松手后再保存。
+    var collapseDelayMs by mutableIntStateOf(ConfigRepository.DEFAULT_COLLAPSE_MS)
+
+    fun saveCollapseDelay(context: Context) {
+        val ms = collapseDelayMs
+        viewModelScope.launch { ConfigRepository.saveCollapseDelay(context, ms) }
+    }
+
     /**
      * 平板固定磁贴预设（仅小米平板有意义，见 [ConfigRepository.TabletFixedTiles]）。
      * 变更时会顺带迁移已保存的磁贴列表，因此不直接用 `saveXxx` 那种一行写入的写法。
@@ -191,6 +199,7 @@ class SettingsViewModel : ViewModel() {
         wordlessModeSync = ConfigRepository.getWordlessModeSync(context)
         smartDeviceControlSync = ConfigRepository.getSmartDeviceControlSync(context)
         autoCollapseOnClose = ConfigRepository.getAutoCollapseOnClose(context)
+        collapseDelayMs = ConfigRepository.getCollapseDelay(context)
         // 平板固定磁贴预设（仅小米平板会在设置页显示该选项，其余设备读取到的只是无害的默认值）
         tabletFixedTiles = ConfigRepository.getTabletFixedTiles(context)
         // 创造模式：开关与两层数据一起读，供设置页开关与「备份」两处使用

@@ -1,9 +1,31 @@
 package com.hrsthrt74.qstile.ui.screens.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
+import com.hrsthrt74.qstile.ui.components.AppDialog
+import com.hrsthrt74.qstile.ui.components.rememberDialogState
+import top.yukonga.miuix.kmp.basic.TextField
+import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.preference.SliderPreference
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +40,9 @@ import com.hrsthrt74.qstile.data.ConfigRepository
 import com.hrsthrt74.qstile.data.DeviceProfile
 import com.hrsthrt74.qstile.ui.components.AppStyleSpinnerPreference
 import com.hrsthrt74.qstile.ui.components.ExpandableSettingsCard
+import com.hrsthrt74.qstile.ui.components.PreferenceIconEndPadding
+import com.hrsthrt74.qstile.ui.components.PreferenceIconSize
+import com.hrsthrt74.qstile.ui.components.PreferenceIconStartPadding
 import com.hrsthrt74.qstile.ui.components.PreferenceLeadingIcon
 import com.hrsthrt74.qstile.ui.components.PreferenceLeadingPlaceholder
 import com.hrsthrt74.qstile.ui.components.SheetState
@@ -174,6 +199,92 @@ fun GeneralCategoryCard(
                     },
                     startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Unpin) }
                 )
+
+                // 开启后显示总延时，以 100 毫秒为一档。
+                AnimatedVisibility(visible = viewModel.autoCollapseOnClose) {
+                    val range = ConfigRepository.collapseDelayRange
+                    // 补上图标占位和 MIUIX 的 8.dp 间隔，让标题和滑杆一起对齐。
+                    val iconWidth = PreferenceIconStartPadding + PreferenceIconSize + PreferenceIconEndPadding
+                    val dialog = rememberDialogState()
+                    val input = rememberTextFieldState()
+                    val delayMs = input.text.toString().toIntOrNull()?.takeIf { it in range }
+                    // 手动输入支持精确到毫秒，取消时不改动当前设置。
+                    AppDialog(
+                        state = dialog,
+                        summary = stringResource(R.string.settings_collapse_delay_range, range.first, range.last),
+                        title = stringResource(R.string.settings_collapse_delay),
+                        confirmText = stringResource(R.string.common_confirm),
+                        confirmEnabled = delayMs != null,
+                        onConfirm = {
+                            delayMs?.let {
+                                viewModel.collapseDelayMs = it
+                                viewModel.saveCollapseDelay(context)
+                            }
+                        }
+                    ) {
+                        val focus = remember { FocusRequester() }
+                        val keyboard = LocalSoftwareKeyboardController.current
+                        val window = LocalWindowInfo.current
+                        // 每次打开只在弹窗获得焦点后调起一次键盘。
+                        LaunchedEffect(dialog.show) {
+                            if (!dialog.show) return@LaunchedEffect
+                            snapshotFlow { window.isWindowFocused }.first { it }
+                            focus.requestFocus()
+                            keyboard?.show()
+                        }
+                        TextField(
+                            state = input,
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                            label = stringResource(R.string.settings_collapse_delay_hint),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                        // 只回填输入框，确认后才保存默认延时。
+                        Text(
+                            text = stringResource(R.string.settings_collapse_delay_reset),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier
+                                // 居中显示，点击范围仅覆盖文字和内边距。
+                                .fillMaxWidth()
+                                .wrapContentWidth(Alignment.CenterHorizontally)
+                                .clickable(
+                                    interactionSource = null,
+                                    indication = null, // 关闭按压特效，保留点击和无障碍语义。
+                                    role = Role.Button
+                                ) {
+                                    input.setTextAndPlaceCursorAtEnd(ConfigRepository.DEFAULT_COLLAPSE_MS.toString())
+                                }
+                                .padding(vertical = 12.dp, horizontal = 8.dp)
+                        )
+                    }
+                    SliderPreference(
+                        onClick = {
+                            // 每次打开都选中当前值，方便直接替换。
+                            input.edit {
+                                replace(0, length, viewModel.collapseDelayMs.toString())
+                                selection = TextRange(0, length)
+                            }
+                            dialog.show()
+                        },
+                        insideMargin = PaddingValues(
+                            start = 16.dp + iconWidth + 8.dp,
+                            top = 16.dp, end = 16.dp, bottom = 16.dp
+                        ),
+                        title = stringResource(R.string.settings_collapse_delay),
+                        valueText = stringResource(R.string.settings_collapse_delay_value, viewModel.collapseDelayMs),
+                        value = viewModel.collapseDelayMs.toFloat(),
+                        valueRange = range.first.toFloat()..range.last.toFloat(),
+                        // 固定步数会覆盖吸附逻辑，改在回调中取整。
+                        showKeyPoints = true,
+                        keyPoints = remember {
+                            listOf(ConfigRepository.DEFAULT_COLLAPSE_MS.toFloat(), 2000f, 3000f, 4000f)
+                        },
+                        onValueChange = { viewModel.collapseDelayMs = (it / 100).roundToInt() * 100 },
+                        onValueChangeFinished = { viewModel.saveCollapseDelay(context) }
+                    )
+                }
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
             }

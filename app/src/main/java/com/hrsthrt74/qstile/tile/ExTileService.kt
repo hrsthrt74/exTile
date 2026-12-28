@@ -40,7 +40,7 @@ class ExTileService : TileService() {
         private const val AUTO_COLLAPSE_CONFIRM_DELAY_MS = 400L
 
         /**
-         * 二次确认延迟（毫秒）。首次等待结束后再静默观察 200 毫秒（合计 600 毫秒），
+         * 二次确认最多等待 200 毫秒，短延时按总时长的三分之一分配。
          * 期间只要出现「重新监听 / 用户点击磁贴」就放弃本次自动收起。
          */
         private const val AUTO_COLLAPSE_SETTLE_DELAY_MS = 200L
@@ -170,16 +170,20 @@ class ExTileService : TileService() {
             try {
                 // 第一步：等一段时间。若期间面板重新监听（onStartListening）或用户点了磁贴，
                 // 代次会变，说明面板一直开着，直接放弃。
-                delay(AUTO_COLLAPSE_CONFIRM_DELAY_MS)
-                if (!isEpochStillValid(epoch)) {
+                val total = ConfigRepository.getCollapseDelay(applicationContext, forService = true).toLong()
+                val settle = minOf(total / 3, AUTO_COLLAPSE_SETTLE_DELAY_MS)
+                // 短延时同步缩短点击冷却，避免快速关闭面板时提前退出。
+                val cooldown = minOf(total - settle, AUTO_COLLAPSE_CLICK_COOLDOWN_MS)
+                delay(total - settle)
+                if (!isEpochStillValid(epoch, cooldown)) {
                     AppLog.d(TAG, "Auto-collapse canceled after confirm delay (panel still active)")
                     return@launch
                 }
 
                 // 第二步：再静默观察一小段时间，仍无任何监听活动才认为面板已收起，
                 // 避免「滚动刚停下来」这种边界情况被误判。
-                delay(AUTO_COLLAPSE_SETTLE_DELAY_MS)
-                if (!isEpochStillValid(epoch)) {
+                delay(settle)
+                if (!isEpochStillValid(epoch, cooldown)) {
                     AppLog.d(TAG, "Auto-collapse canceled after settle delay (panel still active)")
                     return@launch
                 }
@@ -228,10 +232,10 @@ class ExTileService : TileService() {
      * @param epoch 任务启动时取得的监听代次
      * @return true 表示可以继续执行自动收起
      */
-    private fun isEpochStillValid(epoch: Int): Boolean {
+    private fun isEpochStillValid(epoch: Int, cooldown: Long): Boolean {
         if (listeningEpoch.get() != epoch) return false
         val sinceClick = SystemClock.elapsedRealtime() - lastClickAt
-        return sinceClick >= AUTO_COLLAPSE_CLICK_COOLDOWN_MS
+        return sinceClick >= cooldown
     }
 
     /**

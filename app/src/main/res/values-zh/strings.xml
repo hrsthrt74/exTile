@@ -145,6 +145,11 @@
     <string name="settings_device_center_title">融合设备中心</string>
     <string name="settings_device_center_summary">展开显示设备中心，收起隐藏</string>
     <string name="settings_auto_collapse_title">自动收起</string>
+    <string name="settings_collapse_delay">收起延时</string>
+    <string name="settings_collapse_delay_range">区间：%1$dms-%2$dms</string>
+    <string name="settings_collapse_delay_reset">恢复默认</string>
+    <string name="settings_collapse_delay_hint">输入延时（毫秒）</string>
+    <string name="settings_collapse_delay_value">%1$d 毫秒</string>
     <string name="settings_auto_collapse_summary">收起控制中心时，自动折叠</string>
     <string name="settings_section_custom">exTile 磁贴</string>
     <string name="settings_tile_icon_title">图标</string>

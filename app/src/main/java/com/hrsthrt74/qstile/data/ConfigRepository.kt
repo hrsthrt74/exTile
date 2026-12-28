@@ -49,6 +49,21 @@ object ConfigRepository {
     private val WHATS_NEW_SEEN_TOUR = stringPreferencesKey("whats_new_seen_tour")
     /** 收起 QS 面板时自动收起磁贴布局的开关 key */
     private val AUTO_COLLAPSE_ON_CLOSE = booleanPreferencesKey("auto_collapse_on_close")
+    // 普通模式的两段确认总时长，单位为毫秒。
+    private val AUTO_COLLAPSE_DELAY = intPreferencesKey("auto_collapse_delay_ms")
+    const val DEFAULT_COLLAPSE_MS = 600
+    val collapseDelayRange = 100..5000
+
+    suspend fun getCollapseDelay(context: Context, forService: Boolean = false): Int {
+        val prefs = context.dataStore.data.first()
+        // 创造模式独立切层，保持原有时长。
+        if (forService && prefs[CREATIVE_MODE_ENABLED] == true) return DEFAULT_COLLAPSE_MS
+        return (prefs[AUTO_COLLAPSE_DELAY] ?: DEFAULT_COLLAPSE_MS).coerceIn(collapseDelayRange)
+    }
+
+    suspend fun saveCollapseDelay(context: Context, ms: Int) {
+        context.dataStore.edit { it[AUTO_COLLAPSE_DELAY] = ms.coerceIn(collapseDelayRange) }
+    }
     /** MS Clarity 匿名统计的用户同意状态 key */
     private val CLARITY_CONSENT = booleanPreferencesKey("clarity_consent")
     /** 自动检查更新开关 key（默认关闭） */

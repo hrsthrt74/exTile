@@ -144,6 +144,11 @@
     <string name="settings_device_center_title">Xiaomi Smart Hub</string>
     <string name="settings_device_center_summary">Show device center when expanded, hide when collapsed</string>
     <string name="settings_auto_collapse_title">Auto-collapse</string>
+    <string name="settings_collapse_delay">Collapse delay</string>
+    <string name="settings_collapse_delay_reset">Restore default</string>
+    <string name="settings_collapse_delay_range">Enter a delay between %1$d and %2$d ms.</string>
+    <string name="settings_collapse_delay_hint">Delay (ms)</string>
+    <string name="settings_collapse_delay_value">%1$d ms</string>
     <string name="settings_auto_collapse_summary">Collapse automatically when the control center closes</string>
     <string name="settings_section_custom">exTile tile</string>
     <string name="settings_tile_icon_title">Icon</string>
