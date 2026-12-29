@@ -1,8 +1,8 @@
 # exTile
 
-> English README WIP
+**简体中文** | [English](README.en.md)
 
-让 Android 控制中心，在简洁和效率直之间找到「平衡」的魔法。
+让 Android 控制中心，在简洁和效率之间找到「平衡」的魔法。
 
 **无需 Root。**
 
@@ -36,7 +36,9 @@ exTile 是一个增强 Android 定制 UI 的控制中心的应用，让次常用
 
 ## 权限说明
 
-应用核心权限为 `WRITE_SECURE_SETTINGS`（写入 `sysui_qs_tiles` 实现布局切换）。Shizuku 仅用于首次 / 失效时通过 `pm grant` 自动授权，一旦应用持有该权限即可完全脱离 Shizuku。未安装 Shizuku 时可通过 adb 手动授权（主页提供命令复制弹窗）。
+exTile 通过读写系统设置 `sysui_qs_tiles` 切换磁贴布局。你可以用 Shizuku 授予 `WRITE_SECURE_SETTINGS` 权限，也可以从主页复制 adb 命令手动授权。
+
+如果系统限制直接读写，单独授予该权限可能仍无法切换布局。此时请保持 Shizuku 运行并授权给 exTile。已 Root 的设备也可以使用 Root 授权。
 
 ## 架构
 
@@ -164,7 +166,7 @@ exTile/
 
 | 依赖 | 版本 |
 |------|------|
-| Android Gradle Plugin | 9.3.3 |
+| Android Gradle Plugin | 9.4.1 |
 | Kotlin Compose Plugin | 2.4.20 |
 | Compose BOM | 2026.09.00 |
 | Navigation Compose | 2.10.1 |
@@ -191,4 +193,4 @@ exTile/
 
 本项目基于 [GNU General Public License v3.0（GPL-3.0）](LICENSE) 开源。
 
-第三方库许可证见应用内「设置 → 关于 → 文档」的「开源许可」页签（`DocsScreen` 的 `DocsTab.LICENSES`）。
+第三方库许可证见应用内「设置 → 关于 → 隐私政策、用户协议与开源许可」的「开源许可」页签（`DocsScreen` 的 `DocsTab.LICENSES`）。
