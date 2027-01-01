@@ -12,6 +12,21 @@ When releasing, add a new section at the TOP of this file:
 - `###` headings inside a section are sub-headings and do not split sections.
 -->
 
+## 1.1.2 (2027-01-02)
+
+In standard mode, you can now choose how long exTile waits before collapsing tiles. A longer delay in landscape can help keep tiles expanded while you scroll.
+
+### ✨ New features
+
+- **Custom collapse delay**
+  - Turn on Auto-collapse in Settings → General, then drag the slider or enter a value from 100 to 5000 ms. The default is 600 ms.
+  - Both orientations use the same delay by default. Turn on “Separate delay in landscape” to set a different delay for landscape. It starts at 3000 ms.
+- Tap the info button next to Auto-collapse to learn when the timer starts and why tiles may collapse early or late. You can also check the battery optimization status and open system settings if needed.
+
+### 🐛 Bug fixes
+
+- Fixed the horizontal alignment of the JumpNext up and down arrow icons.
+
 ## 1.1.1 (2026-12-27)
 
 The exTile tile icon can now change as the layout expands or collapses. Creative mode also supports a separate icon for each layer. This update refines glass effects across several screens and fixes issues with root access.
