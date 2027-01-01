@@ -51,19 +51,57 @@ object ConfigRepository {
     private val AUTO_COLLAPSE_ON_CLOSE = booleanPreferencesKey("auto_collapse_on_close")
     // 普通模式的两段确认总时长，单位为毫秒。
     private val AUTO_COLLAPSE_DELAY = intPreferencesKey("auto_collapse_delay_ms")
+    private val LANDSCAPE_DELAY_ENABLED = booleanPreferencesKey("auto_collapse_landscape_enabled")
+    private val LANDSCAPE_DELAY = intPreferencesKey("auto_collapse_landscape_delay_ms")
+    private val COLLAPSE_INTRO_SEEN = booleanPreferencesKey("auto_collapse_intro_seen")
     const val DEFAULT_COLLAPSE_MS = 600
+    const val DEFAULT_LANDSCAPE_COLLAPSE_MS = 3000
     val collapseDelayRange = 100..5000
 
-    suspend fun getCollapseDelay(context: Context, forService: Boolean = false): Int {
-        val prefs = context.dataStore.data.first()
-        // 创造模式独立切层，保持原有时长。
-        if (forService && prefs[CREATIVE_MODE_ENABLED] == true) return DEFAULT_COLLAPSE_MS
-        return (prefs[AUTO_COLLAPSE_DELAY] ?: DEFAULT_COLLAPSE_MS).coerceIn(collapseDelayRange)
+    // 关闭独立延时只切换生效规则，不覆盖之前输入的横屏数值。
+    data class CollapseDelays(
+        val generalMs: Int = DEFAULT_COLLAPSE_MS,
+        val landscapeEnabled: Boolean = false,
+        val landscapeMs: Int = DEFAULT_LANDSCAPE_COLLAPSE_MS,
+    )
+
+    internal fun readCollapseDelays(prefs: Preferences) = CollapseDelays(
+        generalMs = (prefs[AUTO_COLLAPSE_DELAY] ?: DEFAULT_COLLAPSE_MS).coerceIn(collapseDelayRange),
+        landscapeEnabled = prefs[LANDSCAPE_DELAY_ENABLED] ?: false,
+        landscapeMs = (prefs[LANDSCAPE_DELAY] ?: DEFAULT_LANDSCAPE_COLLAPSE_MS).coerceIn(collapseDelayRange),
+    )
+
+    suspend fun getCollapseDelays(context: Context) = readCollapseDelays(context.dataStore.data.first())
+
+    // 服务只读一次快照，创造模式切层不受普通模式两个延时的影响。
+    internal fun resolveCollapseDelay(prefs: Preferences, landscape: Boolean): Int {
+        if (prefs[CREATIVE_MODE_ENABLED] == true) return DEFAULT_COLLAPSE_MS
+        val delays = readCollapseDelays(prefs)
+        return if (landscape && delays.landscapeEnabled) delays.landscapeMs else delays.generalMs
     }
 
-    suspend fun saveCollapseDelay(context: Context, ms: Int) {
-        context.dataStore.edit { it[AUTO_COLLAPSE_DELAY] = ms.coerceIn(collapseDelayRange) }
+    suspend fun getServiceCollapseDelay(context: Context, landscape: Boolean): Int {
+        val prefs = context.dataStore.data.first()
+        return resolveCollapseDelay(prefs, landscape)
     }
+
+    suspend fun saveCollapseDelay(context: Context, ms: Int, landscape: Boolean) {
+        val key = if (landscape) LANDSCAPE_DELAY else AUTO_COLLAPSE_DELAY
+        context.dataStore.edit { it[key] = ms.coerceIn(collapseDelayRange) }
+    }
+
+    suspend fun saveLandscapeDelayEnabled(context: Context, enabled: Boolean) {
+        context.dataStore.edit { it[LANDSCAPE_DELAY_ENABLED] = enabled }
+    }
+
+    // 说明页与开关分别记录，关闭再开启时不重复打扰。
+    suspend fun isCollapseIntroSeen(context: Context) =
+        context.dataStore.data.first()[COLLAPSE_INTRO_SEEN] ?: false
+
+    suspend fun saveCollapseIntroSeen(context: Context) {
+        context.dataStore.edit { it[COLLAPSE_INTRO_SEEN] = true }
+    }
+
     /** MS Clarity 匿名统计的用户同意状态 key */
     private val CLARITY_CONSENT = booleanPreferencesKey("clarity_consent")
     /** 自动检查更新开关 key（默认关闭） */

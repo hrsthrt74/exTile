@@ -3,6 +3,8 @@ package com.hrsthrt74.qstile.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,12 +16,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hrsthrt74.qstile.R
+import com.hrsthrt74.qstile.ui.hapticClick
 import com.hrsthrt74.qstile.ui.sheetBottomPadding
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -34,19 +35,8 @@ import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * 「创造模式」说明 Sheet 的一条内容。
- *
- * 与 [WhatsNewItem] 同构，但两者用途不同、互不影响：
- * - [WhatsNewItem] 是随版本更新轮换的导览内容（标识由 [WhatsNewContent.TOUR_ID] 控制是否重弹）；
- * - 本清单是固定的功能说明，只在「首次成功开启创造模式」时自动弹一次，之后由设置页的
- *   Info 按钮手动打开，因此不需要版本标识，条目也直接写在下面、不单独抽文件。
- *
- * @param icon 条目左侧图标
- * @param titleRes 条目标题字符串资源
- * @param summaryRes 条目说明字符串资源
- */
-private data class CreativeIntroItem(
+// 两种说明页共用图标、标题和说明卡片，文案跟随当前语言。
+internal data class IntroItem(
     val icon: VariableSymbol,
     @StringRes val titleRes: Int,
     @StringRes val summaryRes: Int,
@@ -58,21 +48,21 @@ private data class CreativeIntroItem(
  * 三条分别对应创造模式最容易困惑的三处语义：磁贴点击变成「切层」、每层磁贴可自由摆放、
  * 两层配置与普通模式完全隔离。改文案只动 `strings.xml` 里成对的 `creative_intro_*`。
  */
-private val creativeIntroItems: List<CreativeIntroItem> = listOf(
+private val creativeIntroItems: List<IntroItem> = listOf(
     // 双层切换设计：Copy（复制/镜像语义，对应「第 2 层是第 1 层的副本」）
-    CreativeIntroItem(
+    IntroItem(
         icon = MiuixIcons.Symbol.Copy,
         titleRes = R.string.creative_intro_item1_title,
         summaryRes = R.string.creative_intro_item1_summary,
     ),
     // 自由摆放磁贴：Sort1（排序语义）
-    CreativeIntroItem(
+    IntroItem(
         icon = MiuixIcons.Symbol.Sort1,
         titleRes = R.string.creative_intro_item2_title,
         summaryRes = R.string.creative_intro_item2_summary,
     ),
     // 独立配置存储：Surround（环绕/独立空间语义）
-    CreativeIntroItem(
+    IntroItem(
         icon = MiuixIcons.Symbol.Surround,
         titleRes = R.string.creative_intro_item3_title,
         summaryRes = R.string.creative_intro_item3_summary,
@@ -113,8 +103,31 @@ fun CreativeIntroSheet(
     backdrop: Backdrop? = LocalOverlayBackdrop.current,
     onDismissed: (() -> Unit)? = null,
 ) {
-    val haptic = LocalHapticFeedback.current
+    FeatureIntroSheet(
+        state = state,
+        icon = MiuixIcons.Symbol.AiWriting,
+        title = stringResource(R.string.creative_intro_title),
+        items = creativeIntroItems,
+        hint = stringResource(R.string.creative_intro_experimental_hint),
+        dismissLabel = stringResource(R.string.common_got_it),
+        backdrop = backdrop,
+        onDismissed = onDismissed,
+    )
+}
 
+// 复用创造模式的全屏说明布局，横屏时中间卡片可滚动。
+@Composable
+internal fun FeatureIntroSheet(
+    state: SheetState,
+    icon: VariableSymbol,
+    title: String,
+    items: List<IntroItem>,
+    hint: String,
+    dismissLabel: String,
+    secondaryAction: @Composable RowScope.() -> Unit = {},
+    backdrop: Backdrop? = LocalOverlayBackdrop.current,
+    onDismissed: (() -> Unit)? = null,
+) {
     AppBottomSheet(
         state = state,
         // 不设标题栏标题：头部信息由内容区的图标 + 大标题承担（与导览 Sheet 同款）
@@ -143,11 +156,10 @@ fun CreativeIntroSheet(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // 顶部不放额外留白：Sheet 头部（拖动条 + 关闭按钮那一行）本身已经提供了空白
-                // 创造模式图标：与设置页开关行首、应用内其它创造模式入口保持同一个符号。
                 // 画布给到 80dp 而不是导览页的 72dp——符号是字体轮廓、字形只占 em-box 的 60%~80%，
                 // 同样 72dp 时可见笔画会比导览页那张填满整块的位图图标明显小一圈。
                 SymbolIcon(
-                    symbol = MiuixIcons.Symbol.AiWriting,
+                    symbol = icon,
                     contentDescription = null,
                     // 大图标用 Demibold：Regular 在整屏尺度下会显得发飘
                     weight = SymbolWeights.Demibold,
@@ -159,7 +171,7 @@ fun CreativeIntroSheet(
 
                 // 主标题
                 Text(
-                    text = stringResource(R.string.creative_intro_title),
+                    text = title,
                     style = MiuixTheme.textStyles.title1,
                 )
 
@@ -170,7 +182,7 @@ fun CreativeIntroSheet(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    creativeIntroItems.forEach { item ->
+                    items.forEach { item ->
                         FeatureCard(
                             icon = item.icon,
                             title = stringResource(item.titleRes),
@@ -184,11 +196,9 @@ fun CreativeIntroSheet(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // ===== 底部固定区：实验性提示 + 主按钮 =====
-            // 提示与按钮同属底部固定区（放在滚动区外），保证无论内容滚到哪里，
-            // 「这是实验性功能」这句提醒都始终可见
+            // 提示和操作按钮固定在滚动区域外。
             Text(
-                text = stringResource(R.string.creative_intro_experimental_hint),
+                text = hint,
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
@@ -198,19 +208,20 @@ fun CreativeIntroSheet(
                     .padding(bottom = 4.dp)
             )
 
-            Button(
-                onClick = {
-                    // 与其它向导式按钮一致：点击给一次长按级触觉反馈
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    state.dismiss()
-                },
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
+            // 关闭按钮始终保留在右侧，没有其他操作时占满整行。
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 复用通用「知道了」文案，不额外新增 key
-                Text(stringResource(R.string.common_got_it))
+                secondaryAction()
+                Button(
+                    onClick = hapticClick { state.dismiss() },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(dismissLabel)
+                }
             }
         }
     }

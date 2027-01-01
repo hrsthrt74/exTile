@@ -103,6 +103,8 @@ fun GeneralCategoryCard(
     backdrop: LayerBackdrop?,
     customTileLabelSheetState: SheetState,
     appPickerSheetState: SheetState,
+    collapseIntroSheetState: SheetState,
+    onAutoCollapseEnabled: () -> Unit,
 ) {
     val context = LocalContext.current
     // 应用风格开关（true=Glass 全套组件 / false=经典组件），与页面共用同一开关
@@ -196,94 +198,30 @@ fun GeneralCategoryCard(
                     checked = viewModel.autoCollapseOnClose,
                     onCheckedChange = { enabled ->
                         viewModel.saveAutoCollapseOnClose(context, enabled)
+                        if (enabled) onAutoCollapseEnabled()
                     },
-                    startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Unpin) }
+                    startAction = { PreferenceLeadingIcon(MiuixIcons.Symbol.Unpin) },
+                    endActions = {
+                        PreferenceInfoButton(stringResource(R.string.collapse_intro_info_desc)) {
+                            collapseIntroSheetState.show()
+                        }
+                    }
                 )
 
-                // 开启后显示总延时，以 100 毫秒为一档。
+                // 横屏独立延时默认关闭，原有通用设置继续适用于所有方向。
                 AnimatedVisibility(visible = viewModel.autoCollapseOnClose) {
-                    val range = ConfigRepository.collapseDelayRange
-                    // 补上图标占位和 MIUIX 的 8.dp 间隔，让标题和滑杆一起对齐。
-                    val iconWidth = PreferenceIconStartPadding + PreferenceIconSize + PreferenceIconEndPadding
-                    val dialog = rememberDialogState()
-                    val input = rememberTextFieldState()
-                    val delayMs = input.text.toString().toIntOrNull()?.takeIf { it in range }
-                    // 手动输入支持精确到毫秒，取消时不改动当前设置。
-                    AppDialog(
-                        state = dialog,
-                        summary = stringResource(R.string.settings_collapse_delay_range, range.first, range.last),
-                        title = stringResource(R.string.settings_collapse_delay),
-                        confirmText = stringResource(R.string.common_confirm),
-                        confirmEnabled = delayMs != null,
-                        onConfirm = {
-                            delayMs?.let {
-                                viewModel.collapseDelayMs = it
-                                viewModel.saveCollapseDelay(context)
-                            }
-                        }
-                    ) {
-                        val focus = remember { FocusRequester() }
-                        val keyboard = LocalSoftwareKeyboardController.current
-                        val window = LocalWindowInfo.current
-                        // 每次打开只在弹窗获得焦点后调起一次键盘。
-                        LaunchedEffect(dialog.show) {
-                            if (!dialog.show) return@LaunchedEffect
-                            snapshotFlow { window.isWindowFocused }.first { it }
-                            focus.requestFocus()
-                            keyboard?.show()
-                        }
-                        TextField(
-                            state = input,
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                            label = stringResource(R.string.settings_collapse_delay_hint),
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        CollapseDelayPreference(viewModel, landscape = false)
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_landscape_delay_enabled),
+                            checked = viewModel.collapseDelays.landscapeEnabled,
+                            onCheckedChange = { viewModel.setLandscapeDelayEnabled(context, it) },
+                            startAction = { PreferenceLeadingPlaceholder() }
                         )
-                        // 只回填输入框，确认后才保存默认延时。
-                        Text(
-                            text = stringResource(R.string.settings_collapse_delay_reset),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier
-                                // 居中显示，点击范围仅覆盖文字和内边距。
-                                .fillMaxWidth()
-                                .wrapContentWidth(Alignment.CenterHorizontally)
-                                .clickable(
-                                    interactionSource = null,
-                                    indication = null, // 关闭按压特效，保留点击和无障碍语义。
-                                    role = Role.Button
-                                ) {
-                                    input.setTextAndPlaceCursorAtEnd(ConfigRepository.DEFAULT_COLLAPSE_MS.toString())
-                                }
-                                .padding(vertical = 12.dp, horizontal = 8.dp)
-                        )
+                        AnimatedVisibility(visible = viewModel.collapseDelays.landscapeEnabled) {
+                            CollapseDelayPreference(viewModel, landscape = true)
+                        }
                     }
-                    SliderPreference(
-                        onClick = {
-                            // 每次打开都选中当前值，方便直接替换。
-                            input.edit {
-                                replace(0, length, viewModel.collapseDelayMs.toString())
-                                selection = TextRange(0, length)
-                            }
-                            dialog.show()
-                        },
-                        insideMargin = PaddingValues(
-                            start = 16.dp + iconWidth + 8.dp,
-                            top = 16.dp, end = 16.dp, bottom = 16.dp
-                        ),
-                        title = stringResource(R.string.settings_collapse_delay),
-                        valueText = stringResource(R.string.settings_collapse_delay_value, viewModel.collapseDelayMs),
-                        value = viewModel.collapseDelayMs.toFloat(),
-                        valueRange = range.first.toFloat()..range.last.toFloat(),
-                        // 固定步数会覆盖吸附逻辑，改在回调中取整。
-                        showKeyPoints = true,
-                        keyPoints = remember {
-                            listOf(ConfigRepository.DEFAULT_COLLAPSE_MS.toFloat(), 2000f, 3000f, 4000f)
-                        },
-                        onValueChange = { viewModel.collapseDelayMs = (it / 100).roundToInt() * 100 },
-                        onValueChangeFinished = { viewModel.saveCollapseDelay(context) }
-                    )
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -399,4 +337,102 @@ fun GeneralCategoryCard(
 
         // 创造模式开关已迁到「高级」分类；本分类只保留磁贴行为相关设置。
     }
+}
+
+// 两套延时共用滑杆与精确输入，弹窗和恢复默认值各自独立。
+@Composable
+private fun CollapseDelayPreference(viewModel: SettingsViewModel, landscape: Boolean) {
+    val context = LocalContext.current
+    val delays = viewModel.collapseDelays
+    val valueMs = if (landscape) delays.landscapeMs else delays.generalMs
+    val defaultMs = if (landscape) {
+        ConfigRepository.DEFAULT_LANDSCAPE_COLLAPSE_MS
+    } else {
+        ConfigRepository.DEFAULT_COLLAPSE_MS
+    }
+    val title = stringResource(
+        if (landscape) R.string.settings_landscape_collapse_delay else R.string.settings_collapse_delay
+    )
+    val range = ConfigRepository.collapseDelayRange
+    // 补上图标占位和 MIUIX 的 8.dp 间隔，让标题和滑杆一起对齐。
+    val iconWidth = PreferenceIconStartPadding + PreferenceIconSize + PreferenceIconEndPadding
+    val dialog = rememberDialogState()
+    val input = rememberTextFieldState()
+    val delayMs = input.text.toString().toIntOrNull()?.takeIf { it in range }
+    // 手动输入支持精确到毫秒，取消时不改动当前设置。
+    AppDialog(
+        state = dialog,
+        summary = stringResource(R.string.settings_collapse_delay_range, range.first, range.last),
+        title = title,
+        confirmText = stringResource(R.string.common_confirm),
+        confirmEnabled = delayMs != null,
+        onConfirm = {
+            delayMs?.let {
+                viewModel.previewCollapseDelay(it, landscape)
+                viewModel.saveCollapseDelay(context, landscape)
+            }
+        }
+    ) {
+        val focus = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val window = LocalWindowInfo.current
+        // 每次打开只在弹窗获得焦点后调起一次键盘。
+        LaunchedEffect(dialog.show) {
+            if (!dialog.show) return@LaunchedEffect
+            snapshotFlow { window.isWindowFocused }.first { it }
+            focus.requestFocus()
+            keyboard?.show()
+        }
+        TextField(
+            state = input,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            label = stringResource(R.string.settings_collapse_delay_hint),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+        // 只回填输入框，确认后才保存默认延时。
+        Text(
+            text = stringResource(R.string.settings_collapse_delay_reset),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.primary,
+            modifier = Modifier
+                // 居中显示，点击范围仅覆盖文字和内边距。
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .clickable(
+                    interactionSource = null,
+                    indication = null, // 关闭按压特效，保留点击和无障碍语义。
+                    role = Role.Button
+                ) {
+                    input.setTextAndPlaceCursorAtEnd(defaultMs.toString())
+                }
+                .padding(vertical = 12.dp, horizontal = 8.dp)
+        )
+    }
+    SliderPreference(
+        onClick = {
+            // 每次打开都选中当前值，方便直接替换。
+            input.edit {
+                replace(0, length, valueMs.toString())
+                selection = TextRange(0, length)
+            }
+            dialog.show()
+        },
+        insideMargin = PaddingValues(
+            start = 16.dp + iconWidth + 8.dp,
+            top = 16.dp, end = 16.dp, bottom = 16.dp
+        ),
+        title = title,
+        valueText = stringResource(R.string.settings_collapse_delay_value, valueMs),
+        value = valueMs.toFloat(),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        // 固定步数会覆盖吸附逻辑，改在回调中取整。
+        showKeyPoints = true,
+        keyPoints = remember {
+            listOf(ConfigRepository.DEFAULT_COLLAPSE_MS.toFloat(), 2000f, 3000f, 4000f)
+        },
+        onValueChange = { viewModel.previewCollapseDelay((it / 100).roundToInt() * 100, landscape) },
+        onValueChangeFinished = { viewModel.saveCollapseDelay(context, landscape) }
+    )
 }

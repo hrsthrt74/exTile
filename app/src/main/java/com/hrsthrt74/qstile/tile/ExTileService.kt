@@ -1,6 +1,7 @@
 package com.hrsthrt74.qstile.tile
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.SystemClock
 import android.service.quicksettings.Tile
@@ -166,11 +167,13 @@ class ExTileService : TileService() {
         val epoch = listeningEpoch.incrementAndGet()
         cancelPendingCollapse()
 
+        // 按停止监听时的屏幕方向选择延时，等待中旋转不改变本轮计时。
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         pendingCollapseJob = pendingScope.launch {
             try {
                 // 第一步：等一段时间。若期间面板重新监听（onStartListening）或用户点了磁贴，
                 // 代次会变，说明面板一直开着，直接放弃。
-                val total = ConfigRepository.getCollapseDelay(applicationContext, forService = true).toLong()
+                val total = ConfigRepository.getServiceCollapseDelay(applicationContext, landscape).toLong()
                 val settle = minOf(total / 3, AUTO_COLLAPSE_SETTLE_DELAY_MS)
                 // 短延时同步缩短点击冷却，避免快速关闭面板时提前退出。
                 val cooldown = minOf(total - settle, AUTO_COLLAPSE_CLICK_COOLDOWN_MS)

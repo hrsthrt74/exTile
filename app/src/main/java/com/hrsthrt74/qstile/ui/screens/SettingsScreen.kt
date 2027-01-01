@@ -35,6 +35,7 @@ import com.hrsthrt74.qstile.ui.TopBarIconButton
 import com.hrsthrt74.qstile.ui.awaitStartupFrames
 import com.hrsthrt74.qstile.ui.components.DonateSheet
 import com.hrsthrt74.qstile.ui.components.CreativeIntroSheet
+import com.hrsthrt74.qstile.ui.components.CollapseIntroSheet
 import com.hrsthrt74.qstile.ui.components.PermissionRequiredDialog
 import com.hrsthrt74.qstile.ui.components.rememberDialogState
 import com.hrsthrt74.qstile.ui.components.rememberPermissionRequiredState
@@ -147,6 +148,7 @@ fun SettingsScreen() {
     // 创造模式说明 Sheet 的显示状态：首次成功开启创造模式时由卡片自动 show()，
     // 平时由开关右侧的 Info 按钮手动打开（两个入口共用这一个 State）
     val creativeIntroSheetState = rememberSheetState()
+    val collapseIntroSheetState = rememberSheetState()
     // 备份列表的删除确认 Dialog 状态（备份列表本身在「备份与恢复」Sheet 的恢复页签里）
     val deleteBackupDialogState = rememberDialogState()
     // 「从剪贴板导入」弹窗（粘贴 JSON + 恢复）状态
@@ -337,6 +339,15 @@ fun SettingsScreen() {
                             backdrop = backdrop,
                             customTileLabelSheetState = customTileLabelSheetState,
                             appPickerSheetState = appPickerSheetState,
+                            collapseIntroSheetState = collapseIntroSheetState,
+                            onAutoCollapseEnabled = {
+                                // 已开启的老用户不会在更新后被动弹出说明。
+                                scope.launch {
+                                    if (!ConfigRepository.isCollapseIntroSeen(context) && viewModel.autoCollapseOnClose) {
+                                        collapseIntroSheetState.show()
+                                    }
+                                }
+                            },
                         )
                     }
 
@@ -421,6 +432,12 @@ fun SettingsScreen() {
 
     // ---- 自定义磁贴名 Sheet ----
     CustomTileLabelSheet(state = customTileLabelSheetState, viewModel = viewModel)
+
+    // 首次开启和信息按钮共用同一张说明页，完全关闭后再记为已读。
+    CollapseIntroSheet(
+        state = collapseIntroSheetState,
+        onDismissed = { scope.launch { ConfigRepository.saveCollapseIntroSeen(context) } },
+    )
 
     // ---- 创造模式说明 Sheet ----
     // 关闭后（退场动画结束）才写「已读过」标记：与「新特性导览」同款策略，

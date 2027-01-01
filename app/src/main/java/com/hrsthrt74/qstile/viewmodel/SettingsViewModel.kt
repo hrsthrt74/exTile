@@ -80,11 +80,25 @@ class SettingsViewModel : ViewModel() {
     var autoCollapseOnClose by mutableStateOf(false)
 
     // 拖动时只更新预览，松手后再保存。
-    var collapseDelayMs by mutableIntStateOf(ConfigRepository.DEFAULT_COLLAPSE_MS)
+    var collapseDelays by mutableStateOf(ConfigRepository.CollapseDelays())
+        private set
 
-    fun saveCollapseDelay(context: Context) {
-        val ms = collapseDelayMs
-        viewModelScope.launch { ConfigRepository.saveCollapseDelay(context, ms) }
+    fun setLandscapeDelayEnabled(context: Context, enabled: Boolean) {
+        collapseDelays = collapseDelays.copy(landscapeEnabled = enabled)
+        viewModelScope.launch { ConfigRepository.saveLandscapeDelayEnabled(context, enabled) }
+    }
+
+    fun previewCollapseDelay(ms: Int, landscape: Boolean) {
+        collapseDelays = if (landscape) {
+            collapseDelays.copy(landscapeMs = ms)
+        } else {
+            collapseDelays.copy(generalMs = ms)
+        }
+    }
+
+    fun saveCollapseDelay(context: Context, landscape: Boolean) {
+        val ms = if (landscape) collapseDelays.landscapeMs else collapseDelays.generalMs
+        viewModelScope.launch { ConfigRepository.saveCollapseDelay(context, ms, landscape) }
     }
 
     /**
@@ -199,7 +213,7 @@ class SettingsViewModel : ViewModel() {
         wordlessModeSync = ConfigRepository.getWordlessModeSync(context)
         smartDeviceControlSync = ConfigRepository.getSmartDeviceControlSync(context)
         autoCollapseOnClose = ConfigRepository.getAutoCollapseOnClose(context)
-        collapseDelayMs = ConfigRepository.getCollapseDelay(context)
+        collapseDelays = ConfigRepository.getCollapseDelays(context)
         // 平板固定磁贴预设（仅小米平板会在设置页显示该选项，其余设备读取到的只是无害的默认值）
         tabletFixedTiles = ConfigRepository.getTabletFixedTiles(context)
         // 创造模式：开关与两层数据一起读，供设置页开关与「备份」两处使用
